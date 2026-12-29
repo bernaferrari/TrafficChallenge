@@ -62,8 +62,10 @@ await Promise.all([
     ...common,
     platform: "node",
     format: "esm",
-    entryPoints: ["src/live/engine.test.ts"],
-    outfile: "dist/test-demo.mjs",
+    entryPoints: ["src/live/engine.test.ts", "src/leaderboard/leaderboard.test.ts"],
+    outdir: "dist",
+    entryNames: "[name]",
+    outExtension: { ".js": ".mjs" },
   }),
   build({
     ...common,
@@ -72,5 +74,6 @@ await Promise.all([
     outfile: "dist/site/styles.css",
   }),
 ])
-execFileSync(process.execPath, ["dist/test-demo.mjs"], { stdio: "inherit" })
+for (const suite of ["leaderboard", "engine"])
+  execFileSync(process.execPath, ["dist/" + suite + ".test.mjs"], { stdio: "inherit" })
 writeFileSync("dist/site/licenses.txt", notices())

@@ -102,7 +102,10 @@ def aggregate(report, ledger):
     base = entries.pop(ledger["starter"])
     if not base.get("summary", {}).get("within_budget"):
         raise ValueError("starter failed or exceeded its budget on this runner")
-    by_agent = defaultdict(list)
+    # A model can have several independent agent sessions. Never mix model
+    # identities and session aliases in a single ranking.
+    group_by = "model" if any("model" in trial for trial in ledger["trials"]) else "agent"
+    groups = defaultdict(list)
     budget = ledger["budget_seconds"]
     cap = ledger.get("budget_usd")
     if type(budget) is not int or budget <= 0:
@@ -110,20 +113,25 @@ def aggregate(report, ledger):
     if cap is not None:
         amount(cap, "budget_usd")
     for trial in ledger["trials"]:
-        agent = trial["agent"]
-        if not isinstance(agent, str) or not agent.strip():
-            raise ValueError("each trial needs an agent name")
+        identity = trial.get(group_by)
+        if not isinstance(identity, str) or not identity.strip():
+            raise ValueError(f"each trial needs a {group_by} name")
         module = trial["module"]
         if module is not None and module not in entries:
             raise ValueError(f"unknown or reused module {module}")
         entry = entries.pop(module) if module is not None else {}
-        by_agent[agent].append(evaluate(trial, entry, base, budget, cap))
+        attempt = evaluate(trial, entry, base, budget, cap)
+        if group_by == "model" and "agent" in trial:
+            if not isinstance(trial["agent"], str) or not trial["agent"].strip():
+                raise ValueError("invalid agent name")
+            attempt["agent"] = trial["agent"].strip()
+        groups[identity.strip()].append(attempt)
     if entries:
         raise ValueError("unassigned modules in judge report")
-    if not by_agent or len(set(map(len, by_agent.values()))) != 1:
-        raise ValueError("use equal attempt counts per agent")
-    results = {agent: describe(attempts) for agent, attempts in by_agent.items()}
-    return {"evaluation": label, "budget_seconds": budget, "budget_usd": cap,
+    if not groups or len(set(map(len, groups.values()))) != 1:
+        raise ValueError(f"use equal attempt counts per {group_by}")
+    results = {name: describe(attempts) for name, attempts in groups.items()}
+    return {"group_by": group_by, "evaluation": label, "budget_seconds": budget, "budget_usd": cap,
             "starter": ledger["starter"], "starter_score": base["summary"]["score"],
             "starter_sha256": base.get("sha256"),
             **{key: report.get(key) for key in ("judge_sha256", "pack", "pack_sha256", "courses",

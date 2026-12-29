@@ -44,6 +44,23 @@ class TrialWorkloads(unittest.TestCase):
             for expected in ("matched pack commitment", self.digest, "gate", "13.00"):
                 self.assertIn(expected, html)
 
+    def test_model_groups_include_each_session_and_failed_attempt(self):
+        trials = [dict(self.ledger["trials"][0], model=" Model A "),
+                  dict(agent="B", model="Model A", module=None, elapsed_seconds=90)]
+        data = aggregate(self.report, dict(self.ledger, trials=trials))
+        self.assertEqual(data["group_by"], "model")
+        model = data["agents"]["Model A"]
+        self.assertEqual([t["agent"] for t in model["trials"]], ["A", "B"])
+        self.assertEqual(model["failed"], 1)
+        self.assertEqual(model["median_score"], model["best"] / 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "models.html"
+            write_trials(data, out)
+            self.assertIn("Model leaderboard", out.read_text())
+        del trials[1]["model"]
+        with self.assertRaisesRegex(ValueError, "model name"):
+            aggregate(self.report, dict(self.ledger, trials=trials))
+
     def test_bad_ledger_commitment_and_wrong_courses_fail(self):
         for digest in (None, "x", "0" * 64):
             with self.subTest(digest=digest), self.assertRaisesRegex(ValueError, "pack"):

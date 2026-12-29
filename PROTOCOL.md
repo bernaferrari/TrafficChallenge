@@ -116,6 +116,8 @@ For a held-out round, add a top-level `pack_sha256` string to the ledger. Copy t
 
 Omit the digest for practice. The results distinguish the 23-course practice suite, standard runs using public layouts and standard runs with an unverified pack. Other course lists are rejected. The ledger below illustrates the format without a commitment.
 
+For a model leaderboard, give each trial a `model` field with the exact version and configuration. All attempts with that label count together, even if their optional `agent` session names differ. Use the same number of attempts per model. If you omit `model` throughout the ledger, results are grouped by agent name. Mixing the two formats is rejected.
+
 The ledger supplies observations. The tool does not invoke models or monitor their spending. Each submitted filename occurs exactly once. Use null for a missing submission. Optional `budget_usd` requires a `cost_usd` for every attempt. The amounts below are illustrative.
 
 ```json
@@ -124,9 +126,9 @@ The ledger supplies observations. The tool does not invoke models or monitor the
   "budget_seconds": 3600,
   "budget_usd": 12,
   "trials": [
-    {"agent": "example", "module": "attempt-1.wasm", "elapsed_seconds": 3480, "cost_usd": 9.7},
-    {"agent": "example", "module": "attempt-2.wasm", "elapsed_seconds": 3599, "cost_usd": 10},
-    {"agent": "example", "module": null, "elapsed_seconds": 3600, "cost_usd": 12}
+    {"model": "example-v1", "agent": "session-1", "module": "attempt-1.wasm", "elapsed_seconds": 3480, "cost_usd": 9.7},
+    {"model": "example-v1", "agent": "session-2", "module": "attempt-2.wasm", "elapsed_seconds": 3599, "cost_usd": 10},
+    {"model": "example-v1", "agent": "session-3", "module": null, "elapsed_seconds": 3600, "cost_usd": 12}
   ]
 }
 ```
@@ -134,6 +136,8 @@ The ledger supplies observations. The tool does not invoke models or monitor the
 ```sh
 python3 scripts/trials.py runs/round.json ledger.json --out runs/agents.json
 ```
+
+Select **Leaderboard → AI trials → Open results** on the website and choose `runs/agents.json`. The browser reads the file locally. Load one round at a time to keep the judge, starter and budget consistent. Keep the original judge report and ledger to verify the results.
 
 Missing, late, over-budget and invalid attempts score zero. The starter must qualify. Report the median gain versus starter, all individual scores, failure and regression rates, worst losses and effort. Gains per hour and dollar use total gain divided by total elapsed hours or spend. The worst course loss is the most negative change in a course mean relative to the starter. Failed attempts have no course comparison. A single best attempt is a poor estimate of repeatability.
 

@@ -269,6 +269,7 @@ def write_html(report, path, *, suite=None):
 
 
 def write_trials(data, path):
+    identity = "Model" if data.get("group_by") == "model" else "Agent"
     rows, attempts = [], []
     for name, agent in sorted(data["agents"].items(), key=lambda pair: -pair[1]["median_gain"]):
         rows.append([escape(name), f'{agent["median_score"]:.2f}', change(agent["median_gain"]),
@@ -283,12 +284,12 @@ def write_trials(data, path):
                               if trial["worst_course"] else "—"),
                              escape(trial["failure"] or "Pass")])
     sections = [("standings", "Standings",
-                 table(["Agent", "Median", "Median gain", "Best", "Regressed", "Failed",
+                 table([identity, "Median", "Median gain", "Best", "Regressed", "Failed",
                         "Gain / hour", "Gain / USD"], rows) +
                  '<p>Failed and late attempts earn zero. Efficiency divides summed gains by total time '
                  'or spend. A dash indicates missing or zero exposure.</p>'),
                 ("attempts", "All attempts", "<h2>All attempts</h2>" +
-                 table(["Agent", "Run", "Module", "Score", "Gain", "Seconds", "USD",
+                 table([identity, "Run", "Module", "Score", "Gain", "Seconds", "USD",
                         "Courses lost", "Worst course loss", "Result"], attempts))]
     tag = f'{int(data["budget_seconds"]):,} seconds'
     if data["budget_usd"] is not None:
@@ -296,10 +297,10 @@ def write_trials(data, path):
     layouts = len({seed >> 3 for seed in data["pack"]["seeds"]})
     subtitle = (f'{escape(data["evaluation"])} · {count(len(data["courses"]), "course")} · '
                 f'{count(layouts, "layout")} · {count(len(data["pack"]["orders"]), "order")} · '
-                f'{count(data["repeat"], "repeat")} · {count(len(rows), "agent")} · '
+                f'{count(data["repeat"], "repeat")} · {count(len(rows), identity.lower())} · '
                 f'{count(len(attempts), "attempt")} · {escape(data["starter"])} scored '
                 f'{data["starter_score"]:.2f}')
     footer = "<br>".join(f'{label} SHA-256 <code>{escape(data[key])}</code>'
                          for label, key in (("Judge", "judge_sha256"), ("Pack", "pack_sha256"),
                                             ("Starter", "starter_sha256")) if data[key])
-    path.write_text(page("Agent leaderboard", tag, subtitle, sections, footer), encoding="utf-8")
+    path.write_text(page(identity + " leaderboard", tag, subtitle, sections, footer), encoding="utf-8")

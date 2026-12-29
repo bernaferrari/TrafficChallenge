@@ -7,7 +7,7 @@ export function Help({ name, help }: { name: string; help: string }) {
     <Popover.Root>
       <Popover.Trigger
         aria-label={name + " explained"}
-        className="inline-flex min-h-11 min-w-11 items-center justify-end gap-1 tracking-[.08em] uppercase hover:text-white aria-expanded:text-white"
+        className="inline-flex min-h-11 min-w-11 items-center justify-end gap-1 hover:text-white aria-expanded:text-white"
       >
         {name}
         <CircleHelp className="size-3.5" />
