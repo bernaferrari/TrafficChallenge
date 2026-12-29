@@ -1,5 +1,7 @@
 # Traffic Challenge contestant instructions
 
+These rules apply when working on a solver submission in an assigned checkout.
+
 Work independently within your assigned copy. Read README.md and PROTOCOL.md. The submission is your compiled Wasm solver. Change src/solver.rs and its submodules only. Keep Solver::plan and the supplied dependencies. You may replace the entire starter algorithm and its implementation-specific tests. Keep equivalent behavioral checks and add a regression for the failure you address.
 
 Use the tick, snapshot and solver-owned memory. Inputs may be permuted. Check local limits, ground conditions and the live objective. Respect independently driven groups and pickup windows. A goal can move every tick. A tracked vehicle may request reverse without turning to face its destination. Map revisions, delayed releases and repeated shuttle goals can change the next decision. Derive decisions from observed geometry and traffic. Do not recognize authored cases, bake in command sequences, inspect other submissions or change the judge. Keep runs deterministic. Do not use files, environment variables, clocks, threads or network access.

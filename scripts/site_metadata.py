@@ -74,3 +74,39 @@ def write(site, samples, planner):
                     icons=[dict(src=f"./icon-{size}.png", sizes=f"{size}x{size}", type="image/png",
                                 purpose="any maskable") for size in (192, 512)])
     (site / "site.webmanifest").write_text(json.dumps(manifest, indent=2) + "\n")
+
+
+def verify(site):
+    """Catch missing or malformed static preview assets before publishing a release."""
+    from struct import unpack
+    from xml.etree import ElementTree
+
+    dimensions = {"social.png": (1200, 630), "apple-touch-icon.png": (180, 180),
+                  "icon-192.png": (192, 192), "icon-512.png": (512, 512)}
+    for name, size in dimensions.items():
+        with (site / name).open("rb") as image:
+            header = image.read(24)
+        if (len(header) != 24 or not header.startswith(b"\x89PNG\r\n\x1a\n")
+                or unpack(">II", header[16:24]) != size):
+            raise ValueError(f"incorrect PNG or dimensions for {name}")
+    for icon in ("favicon.svg", "social.svg"):
+        if not ElementTree.parse(site / icon).getroot().tag.endswith("}svg"):
+            raise ValueError(f"invalid SVG for {icon}")
+    if not (site / "favicon.ico").read_bytes().startswith(b"\0\0\1\0"):
+        raise ValueError("invalid ICO favicon")
+
+    origin = ORIGIN + "/"
+    locations = [node.text for node in ElementTree.parse(site / "sitemap.xml").iterfind(".//{*}loc")]
+    expected = []
+    for path in sorted(site.glob("*.html")):
+        url = origin if path.name == "index.html" else origin + path.name
+        expected.append(url)
+        with path.open(encoding="utf-8") as page:
+            head = page.read(16384).partition("</head>")[0]
+        for tag in (f'rel="canonical" href="{url}"', f'property="og:url" content="{url}"',
+                    f'property="og:image" content="{origin}social.png"', 'property="og:title"',
+                    'name="twitter:card" content="summary_large_image"', 'href="./favicon.svg"'):
+            if head.count(tag) != 1:
+                raise ValueError(f"{path.name} requires one {tag}")
+    if sorted(locations) != sorted(expected) or origin not in expected:
+        raise ValueError("sitemap and published pages disagree")

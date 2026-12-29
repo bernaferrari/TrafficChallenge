@@ -272,6 +272,7 @@ def website(site, summaries, samples, blob):
     copy_guides(site)
     (site / "index.html").write_text(page.stdout, encoding="utf-8")
     site_metadata.write(site, samples, sample_planner)
+    site_metadata.verify(site)
 
 
 def publish_suite(site, name, data, summaries):

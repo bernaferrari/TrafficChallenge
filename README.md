@@ -1,5 +1,7 @@
 # Traffic Challenge
 
+[![Traffic Challenge — RTS pathfinding benchmark](https://traffic-challenge.vercel.app/social.svg)](https://traffic-challenge.vercel.app/)
+
 [Play in the browser](https://traffic-challenge.vercel.app/#playground) · [Compare planners](https://traffic-challenge.vercel.app/#leaderboard) · [Explore replays](https://traffic-challenge.vercel.app/#replays)
 
 **Can your planner get everyone through a bottleneck in real time?** Route tanks, cars and pedestrians through a changing road network. A Rust simulator owns motion, collisions and scoring. Your solver sees the same snapshot as every other entrant and chooses one velocity per controlled actor, 30 times a second.
