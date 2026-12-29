@@ -14,8 +14,7 @@ def page(title, tag, subtitle, sections, footer, suite=None):
     css = Path(__file__).with_name("report.css").read_text(encoding="utf-8")
     nav = "".join(f'<a href="#{k}">{label}</a>' for k, label, _ in sections)
     if suite:
-        nav = (f'<a class="return" href="./index.html?suite={escape(suite, quote=True)}#leaderboard">'
-               '← Leaderboard</a>' + nav)
+        nav = '<a class="return" href="./index.html#planner-reports">← Planner reports</a>' + nav
     blocks = "".join(f'<section id="{key}">{body}</section>' for key, _, body in sections)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -58,10 +57,6 @@ def memory(n):
     return "—" if n is None else f"{n / 1048576:.2f}"
 
 
-def place(s):
-    return '<span class="place">' + str(s["rank"] or "–") + '</span>'
-
-
 def status(s):
     if s["budget_failures"]:
         return '<span class="chip bad">' + escape(" · ".join(s["budget_failures"])) + '</span>'
@@ -72,7 +67,7 @@ def standings(entries, failed):
     rows = []
     for e in entries:
         s = e["summary"]
-        rows.append([place(s) + escape(e["name"]), f'<span class="score">{s["score"]:.2f}</span>',
+        rows.append([escape(e["name"]), f'<span class="score">{s["score"]:.2f}</span>',
                      bounds(s["score_ci95"]), f'{s["settled"]:,} / {s["ordered"]:,}',
                      display(s["mean_worst_formation"], ".1%"), f'{s["worst_p95_ms"]:.3f}',
                      memory(s["peak_memory_bytes"]), status(s)])
@@ -261,10 +256,10 @@ def write_html(report, path, *, suite=None):
         if key in report:
             footer += f'<br>{title} SHA-256 <code>{escape(report[key])}</code>'
     tag = escape(pack["benchmark"] + " / " + label)
-    title = "Solver leaderboard"
+    title = "Planner report"
     if suite:
         label = {"reference": "Standard", "orders": "Tactics", "scale": "Load"}.get(suite, suite.title())
-        title = escape(label) + " results"
+        title = escape(label) + " planner report"
     path.write_text(page(title, tag, subtitle, sections, footer, suite), encoding="utf-8")
 
 

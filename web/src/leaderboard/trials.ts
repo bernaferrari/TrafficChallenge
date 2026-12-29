@@ -19,12 +19,8 @@ function number(value: unknown, max = Infinity) {
 
 export function trialResults(input: unknown) {
   const report = record(input)
-  if (
-    !report.agents ||
-    (report.group_by != null && report.group_by !== "agent" && report.group_by !== "model")
-  )
-    throw new Error("Choose the JSON report from scripts/trials.py.")
-  const starter = number(report.starter_score, 100)
+  if (report.group_by !== "model" || !report.agents)
+    throw new Error("Choose an LLM trial report. Each attempt must have a model name.")
   const seconds = number(report.budget_seconds)
   const cap = report.budget_usd == null ? null : number(report.budget_usd)
   const entries = Object.entries(record(report.agents))
@@ -42,14 +38,17 @@ export function trialResults(input: unknown) {
         if (cap !== null && cost === null) throw new Error("A capped attempt is missing its cost.")
         if (!failure && (time > seconds || (cap !== null && cost !== null && cost > cap)))
           throw new Error("An over-budget attempt has no failure status.")
-        const module = item.module === null ? null : label(item.module)
-        if (!module && !failure) throw new Error("A successful attempt is missing its module.")
+        if (
+          "module" in item &&
+          !failure &&
+          (typeof item.module !== "string" || !item.module.trim())
+        )
+          throw new Error("A successful attempt is missing its module.")
         return {
           score: failure ? 0 : number(item.score, 100),
           time,
           cost,
           failure,
-          module,
         }
       })
       const scores = attempts.map((a) => a.score).sort((a, b) => a - b)
@@ -59,8 +58,6 @@ export function trialResults(input: unknown) {
         name: label(name),
         attempts,
         median,
-        gain: median - starter,
-        best: scores[scores.length - 1],
         failed: attempts.filter((a) => a.failure).length,
       }
     })
@@ -68,18 +65,7 @@ export function trialResults(input: unknown) {
   const count = rows[0].attempts.length
   if (rows.some((row) => row.attempts.length !== count))
     throw new Error("Attempt counts must match across entries.")
-  let rank = 1
-  const ranked = rows.map((row, index) => {
-    if (index && row.median !== rows[index - 1].median) rank = index + 1
-    return { ...row, rank }
-  })
-  return {
-    rows: ranked,
-    count,
-    starter,
-    seconds,
-    cap,
-    evaluation: label(report.evaluation),
-    identity: report.group_by === "model" ? "Model" : "Agent",
-  }
+  return { rows, count, seconds, cap, evaluation: label(report.evaluation) }
 }
+
+export type Round = ReturnType<typeof trialResults>

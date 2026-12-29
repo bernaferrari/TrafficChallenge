@@ -27,7 +27,7 @@ def source_file(path):
                              "entrypoint.sh", "run.py", "test_run.py")
     if root == "web":
         return (path.suffix in (".tsx", ".ts", ".mjs", ".css", ".svg", ".webp") or
-                path.name in ("package.json", "package-lock.json", "tsconfig.json",
+                path.name in ("models.json", "package.json", "package-lock.json", "tsconfig.json",
                               "components.json", ".prettierrc", "NOTICE.txt", "vercel-build.sh", "reference.zip"))
     return False
 

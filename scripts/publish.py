@@ -15,6 +15,7 @@ import zipfile
 import bench
 import site_metadata
 from report import write_html
+from trials import site_data
 from release_validation import validate_recording
 
 ARCHIVE = "TrafficChallenge-0.5.zip"
@@ -70,13 +71,16 @@ def check_public(data, name):
 
 def source_files():
     """Public sources only. Never include arbitrary manifests, runs or build folders."""
+    models = json.loads((bench.ROOT / "web/models.json").read_bytes())
+    if models is not None and site_data(models) != models:
+        raise ValueError("use trials.py --site-data for web/models.json to exclude private fields")
     files = {
         "LICENSE", "detour.json", "Cargo.toml", "Cargo.lock", "AGENTS.md", "README.md", "PROTOCOL.md", "PILOT.md",
         "CONTROL.md", "BATTLEFIELD.md", "PERFORMANCE.md", "TRACES.md", "LOGISTICS.md",
         ".gitignore", "web/package.json", "web/package-lock.json", "web/tsconfig.json",
         "web/components.json", "web/.prettierrc", "web/build.mjs", "web/notices.mjs", "web/NOTICE.txt",
         "web/public/mark.svg", "web/public/intersection.webp", "web/brand.mjs",
-        "web/vercel-build.sh", "web/reference.zip", "vercel.json",
+        "web/vercel-build.sh", "web/reference.zip", "web/models.json", "vercel.json",
     }
     for pattern in ("src/**/*.rs", "src/player.html", "src/replay/*.css",
                     "src/replay/*.js", "tests/**/*.rs", "scripts/*.py", "scripts/*.css",
@@ -210,18 +214,11 @@ def preview(name, recording):
 
 
 def summarize(entries, report):
-    fields = ("score", "settled", "ordered", "control", "worst_p50_ms", "worst_p95_ms",
-              "worst_p99_ms", "worst_peak_ms", "worst_late_streak", "late_ticks", "ticks",
-              "within_budget", "budget_failures", "rank", "starved_cases", "peak_memory_bytes",
-              "peak_tick_fuel", "jobs_per_minute", "score_ci95", "layout_count", "worst_score")
-    failures = {name: e["error"] for name, e in entries.items() if "error" in e}
-    completed = ((name, e) for name, e in entries.items() if "error" not in e)
-    ranked = sorted(completed, key=lambda pair: (pair[1]["summary"]["rank"] or 99,
-                                                  -pair[1]["summary"]["score"]))
-    rows = [dict(planner=name, scaling=e["scaling"], **{k: e["summary"][k] for k in fields})
-            for name, e in ranked]
-    return dict(courses=len(ranked[0][1]["courses"]), cases=len(ranked[0][1]["cases"]),
-                rows=rows, failures=failures, repeats=report["repeat"], machine=report["machine"])
+    """The landing page needs workload sizes, never individual solver ranks."""
+    completed = [e for e in entries.values() if "error" not in e]
+    return dict(courses=len(report["courses"]), cases=len(completed[0]["cases"]),
+                max_units=max((t["units"] for e in completed for t in e["scaling"]), default=0),
+                failures={name: e["error"] for name, e in entries.items() if "error" in e})
 
 
 def sample_planner(name, sample):
@@ -262,7 +259,7 @@ def website(site, summaries, samples, blob):
         raise ValueError("install website dependencies with npm ci --prefix web")
     subprocess.run(["npm", "run", "build"], cwd=web, check=True)
     data = dict(archive=ARCHIVE, digest=bench.digest(blob), version=bench.VERSION.removeprefix("traffic-"),
-                suites=summaries,
+                suites=summaries, models=json.loads((web / "models.json").read_bytes()),
                 replays=[dict(preview(name, d), course=d["scene"]["name"], planner=sample_planner(name, d),
                               settled=d["report"]["outcome"]["settled"])
                          for name, d in samples.items()])

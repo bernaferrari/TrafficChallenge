@@ -1,238 +1,218 @@
-import { useEffect, useState } from "react"
-import { Bot, Check, ChevronDown, Info } from "lucide-react"
-import { planners } from "@/planners"
-import { cn } from "@/lib/utils"
-import type { Planner, Workload } from "@/model"
-import {
-  bySuite,
-  byModel,
-  initialSelection,
-  models,
-  suites,
-  suiteKeys,
-  type Results,
-} from "@/leaderboard/results"
-import { ResultsTable, Sources } from "@/leaderboard/ResultsTable"
-import { ModelTrials } from "@/leaderboard/ModelTrials"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs"
-import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "./ui/select"
-import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "./ui/collapsible"
+import { useRef, useState } from "react"
+import { ChevronDown, FileChartColumn, FolderOpen, X } from "lucide-react"
+import { trialResults, type Round } from "@/leaderboard/trials"
+import { Button } from "./ui/button"
 
-function ModelPicker({
-  results,
-  selected,
-  choose,
-}: {
-  results: Results
-  selected: Planner
-  choose: (id: Planner) => void
-}) {
+function Scores({ round }: { round: Round }) {
+  const [expanded, setExpanded] = useState<string>()
   return (
-    <div
-      role="group"
-      aria-label="Built-in planners"
-      className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3"
-    >
-      {models.map((id) => {
-        const { title, icon: Icon, color } = planners[id]
-        const { passed, entries } = byModel(results, id)
-        const active = selected === id
-        return (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => choose(id)}
-            style={active ? { borderColor: color + "ae", background: color + "10" } : undefined}
-            className="hover:bg-muted relative flex min-w-0 items-center gap-2.5 rounded-xl border bg-[#12151a] px-3 py-3 text-left transition-colors hover:border-white/25 sm:gap-3 sm:p-4"
-          >
-            <span
-              className="grid size-8 shrink-0 place-items-center rounded-lg max-[355px]:hidden sm:size-10"
-              style={{ color, backgroundColor: color + "17" }}
-            >
-              <Icon className="size-[19px]" />
-            </span>
-            <span>
-              <span className="block font-semibold tracking-tight max-sm:text-sm">{title}</span>
-              <span className="text-muted-foreground block text-xs">
-                {passed} of {entries.length} passed
-              </span>
-            </span>
-            {active && (
-              <Check
-                className="absolute top-2.5 right-2.5 size-4 sm:top-4 sm:right-4"
-                style={{ color }}
-              />
-            )}
-          </button>
-        )
-      })}
+    <>
+      <p className="text-muted-foreground mb-4 text-sm leading-relaxed">
+        {round.count} {round.count === 1 ? "attempt" : "attempts"} per model ·{" "}
+        {round.seconds.toLocaleString("en-US")} seconds each
+        {round.cap !== null && " · $" + round.cap.toFixed(2) + " limit"} · Failed attempts score
+        zero
+      </p>
+      <div className="overflow-clip rounded-xl border bg-[#12151a]">
+        <table className="w-full table-fixed text-right text-sm">
+          <caption className="sr-only">
+            LLM results sorted by median score, highest first. Select a model to inspect its
+            attempts.
+          </caption>
+          <thead className="text-muted-foreground bg-white/[.035] text-xs [&_th]:h-11 [&_th]:font-medium">
+            <tr>
+              <th className="w-[42%] pl-3 text-left sm:w-[33%] sm:pl-6">Model</th>
+              <th className="sm:w-[39%]">
+                Score <span className="hidden sm:inline">/ 100</span>
+              </th>
+              <th>Failed</th>
+              <th className="w-9 sm:w-14">
+                <span className="sr-only">Details</span>
+              </th>
+            </tr>
+          </thead>
+          {round.rows.map((row) => {
+            const open = expanded === row.name
+            return (
+              <tbody key={row.name} className="border-t">
+                <tr className="relative h-16 transition-colors focus-within:bg-white/[.04] hover:bg-white/[.04]">
+                  <th scope="row" className="pl-3 text-left sm:pl-6">
+                    <button
+                      type="button"
+                      className="min-h-11 max-w-full py-2 text-left font-semibold wrap-anywhere after:absolute after:inset-0"
+                      aria-expanded={open}
+                      onClick={() => setExpanded(open ? undefined : row.name)}
+                    >
+                      {row.name}
+                    </button>
+                  </th>
+                  <td>
+                    <div className="flex items-center justify-end gap-4 font-mono">
+                      <span
+                        aria-hidden
+                        className="hidden h-1.5 max-w-64 flex-1 overflow-hidden rounded-full bg-white/10 sm:block"
+                      >
+                        <span
+                          className="bg-primary block h-full rounded-full"
+                          style={{ width: row.median + "%" }}
+                        />
+                      </span>
+                      <span className="sm:min-w-[6ch]">{row.median.toFixed(2)}</span>
+                    </div>
+                  </td>
+                  <td
+                    className={
+                      row.failed ? "font-mono text-rose-300" : "text-muted-foreground font-mono"
+                    }
+                  >
+                    {row.failed}/{round.count}
+                  </td>
+                  <td className="pr-3 sm:pr-6">
+                    <ChevronDown
+                      className={
+                        "text-muted-foreground inline size-4 transition-transform " +
+                        (open ? "rotate-180" : "")
+                      }
+                    />
+                  </td>
+                </tr>
+                {open && (
+                  <tr>
+                    <td colSpan={4} className="bg-white/[.03] px-3 py-3 text-left sm:px-6">
+                      <ol className="divide-y">
+                        {row.attempts.map((attempt, i) => (
+                          <li
+                            key={i}
+                            className="flex flex-wrap items-baseline gap-x-5 gap-y-1 py-2 text-[13px]"
+                          >
+                            <span className="mr-auto">Attempt {i + 1}</span>
+                            <span className="font-mono">{attempt.score.toFixed(2)} pts</span>
+                            <span className="text-muted-foreground">
+                              {attempt.time.toFixed(1)} s{" "}
+                              {attempt.cost !== null && " · $" + attempt.cost.toFixed(2)}
+                            </span>
+                            <span
+                              className={
+                                attempt.failure ? "wrap-anywhere text-rose-300" : "text-emerald-300"
+                              }
+                            >
+                              {attempt.failure ?? "Passed"}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            )
+          })}
+        </table>
+      </div>
+    </>
+  )
+}
+
+export function Leaderboard({ published }: { published: Round | null }) {
+  const file = useRef<HTMLInputElement>(null)
+  const [local, setLocal] = useState<Round>()
+  const [error, setError] = useState("")
+  const [busy, setBusy] = useState(false)
+  const round = local ?? published
+  async function load(input: File) {
+    setError("")
+    setBusy(true)
+    try {
+      if (input.size > 8 * 1024 * 1024) throw new Error("Choose a trial report smaller than 8 MiB.")
+      setLocal(trialResults(JSON.parse(await input.text())))
+    } catch (e) {
+      setError(
+        e instanceof Error && !(e instanceof SyntaxError)
+          ? e.message
+          : "Choose a JSON report from scripts/trials.py.",
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  const picker = (
+    <div className="flex shrink-0 items-center gap-2">
+      <input
+        hidden
+        type="file"
+        accept=".json,application/json"
+        ref={file}
+        onChange={(e) => {
+          const next = e.currentTarget.files?.[0]
+          e.currentTarget.value = ""
+          if (next) void load(next)
+        }}
+      />
+      <Button variant="outline" onClick={() => file.current?.click()} disabled={busy}>
+        <FolderOpen />
+        {busy ? "Reading…" : local ? "Change report" : "Open local report"}
+      </Button>
+      {local && (
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          aria-label="Clear local results"
+          disabled={busy}
+          onClick={() => {
+            setLocal(undefined)
+            setError("")
+          }}
+        >
+          <X />
+        </Button>
+      )}
     </div>
   )
-}
-
-function Rules({ machine }: { machine: string }) {
-  return (
-    <Collapsible>
-      <CollapsibleTrigger className="group text-muted-foreground flex min-h-11 items-center gap-2 text-[13px] hover:text-white">
-        <Info className="size-4" /> How ranking works{" "}
-        <ChevronDown className="size-3.5 group-data-panel-open:rotate-180" />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="max-w-3xl space-y-2 pb-3 text-sm leading-relaxed text-[#bcc5d1]">
-        <p>
-          Each course counts equally toward the score out of 100. Only entries within budget earn a
-          rank. The scaling test compares tick times instead. Lower times are better.
-        </p>
-        <p>
-          At least 95% of ticks must finish in 33.33 ms and 99% in 66.67 ms. Four consecutive late
-          ticks, a tick over 250 ms or a wall violation also disqualify a run.
-        </p>
-        <p>
-          These baselines ran on{" "}
-          {machine.startsWith("macOS-") && machine.includes("-arm64-")
-            ? "Apple silicon (macOS)"
-            : machine}
-          . They predate the current spacing rules. Armor used a separate judge build. A missing
-          suite means the planner was never entered.
-        </p>
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
-
-export function Leaderboard({ suites: results }: { suites: Results }) {
-  const [state, setState] = useState(() => initialSelection("", results))
-  useEffect(() => {
-    const sync = () => setState(initialSelection(location.search, results))
-    sync()
-    window.addEventListener("popstate", sync)
-    return () => window.removeEventListener("popstate", sync)
-  }, [results])
-  const { model, suite, view } = state
-  function update(next: typeof state) {
-    setState(next)
-    if (location.protocol === "file:") return
-    const url = new URL(location.href)
-    for (const param of ["board", "suite", "model"]) url.searchParams.delete(param)
-    if (next.view === "ai") url.searchParams.set("board", "ai")
-    else url.searchParams.set(next.view, next[next.view])
-    url.hash = "leaderboard"
-    history.replaceState(null, "", url)
-  }
-  function compare({ planner, suite }: { planner: Planner; suite: Workload }) {
-    update({ model: planner, suite, view: view === "model" ? "suite" : "model" })
-    document.getElementById("ranking-title")?.focus({ preventScroll: true })
-    document.getElementById("leaderboard")?.scrollIntoView({ block: "start" })
-  }
-  const data = results[suite] ?? results.reference
-  const active = planners[model]
   return (
     <section id="leaderboard" aria-labelledby="ranking-title" className="py-12 lg:py-16">
-      <Tabs
-        value={view}
-        onValueChange={(value) => {
-          if (value === "model" || value === "suite" || value === "ai")
-            update({ ...state, view: value })
-        }}
-        className="gap-5"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 id="ranking-title" tabIndex={-1} className="section-title outline-none">
-            Leaderboard
-          </h2>
-          <TabsList
-            aria-label="Leaderboard view"
-            className="max-sm:grid max-sm:w-full max-sm:grid-cols-3"
-          >
-            <TabsTrigger className="min-h-11 px-2 text-[13px] sm:px-4" value="model">
-              By model
-            </TabsTrigger>
-            <TabsTrigger className="min-h-11 px-2 text-[13px] sm:px-4" value="suite">
-              By suite
-            </TabsTrigger>
-            <TabsTrigger className="min-h-11 gap-1.5 px-2 text-[13px] sm:px-4" value="ai">
-              <Bot className="size-4 max-[370px]:hidden" />
-              AI trials
-            </TabsTrigger>
-          </TabsList>
-        </div>
-        <TabsContent value="model">
-          <ModelPicker
-            results={results}
-            selected={model}
-            choose={(model) => update({ ...state, model })}
-          />
-          <p role="status" className="text-muted-foreground my-4 text-sm leading-relaxed">
-            <strong className="text-foreground font-medium">{active.title}</strong> ·{" "}
-            {active.strategy}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="ranking-title" className="section-title">
+          LLM leaderboard
+        </h2>
+        {round && picker}
+      </div>
+      <p className="text-muted-foreground mt-2 mb-5 max-w-3xl text-[15px] leading-relaxed">
+        Each model writes a traffic planner. Its score is the median of all attempts, out of 100.
+      </p>
+      {round ? (
+        <>
+          <p className="mb-1 font-medium">
+            {local ? "Local report" : "Published round"} · {round.evaluation}
           </p>
-          <ResultsTable
-            compare={compare}
-            entries={byModel(results, model).entries}
-            byModel
-            label={active.title + " by suite"}
-          />
-        </TabsContent>
-        <TabsContent value="suite">
-          <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:gap-5">
-            <div className="w-full shrink-0 md:w-56">
-              <Select
-                value={suite}
-                onValueChange={(id: Workload | null) => {
-                  if (id) update({ ...state, suite: id })
-                }}
-              >
-                <SelectTrigger aria-label="Benchmark suite">
-                  <SelectValue>{suites[suite].title}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {suiteKeys
-                    .filter((id) => results[id])
-                    .map((id) => (
-                      <SelectItem key={id} value={id} label={suites[id].title}>
-                        {suites[id].title}
-                        <span className="text-muted-foreground ml-auto text-xs">
-                          {results[id]?.courses} courses
-                        </span>
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div role="status" className="text-sm leading-relaxed">
-              <p>{suites[suite].description}</p>
-              <p className="text-muted-foreground text-[13px]">
-                {data.courses} courses · {data.cases} cases per planner · {data.repeats}{" "}
-                {data.repeats === 1 ? "run" : "runs"} per case
+          <Scores round={round} />
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-5 rounded-xl border bg-[#12151a] p-5 sm:p-6">
+          <div className="flex items-center gap-4">
+            <span className="bg-primary/10 text-primary hidden size-11 shrink-0 place-items-center rounded-xl sm:grid">
+              <FileChartColumn className="size-5" />
+            </span>
+            <div>
+              <p className="font-medium">No model scores published yet</p>
+              <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
+                Open a model trial report to see your results here. Files stay in this tab.
               </p>
             </div>
           </div>
-          <ResultsTable
-            compare={compare}
-            entries={bySuite(results, suite)}
-            byModel={false}
-            label={suites[suite].title + " by planner"}
-          />
-        </TabsContent>
-        <TabsContent value="ai" keepMounted>
-          <ModelTrials />
-        </TabsContent>
-      </Tabs>
-      {view !== "ai" && (
-        <div
-          className={cn(
-            "mt-1 flex flex-wrap items-start justify-between gap-x-4",
-            view === "model" && "items-baseline",
-          )}
-        >
-          <Rules machine={data.machine} />
-          {view === "suite" ? (
-            <Sources suite={suite} />
-          ) : (
-            <span className="text-muted-foreground text-xs">Built-in planners · Archived runs</span>
-          )}
+          {picker}
         </div>
       )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-rose-300">
+          {error}
+        </p>
+      )}
+      <a
+        href="./PROTOCOL.md#coding-agent-track"
+        className="text-muted-foreground inline-flex min-h-11 items-center text-[13px] underline decoration-white/25 underline-offset-4 hover:text-white"
+      >
+        How to run a model trial
+      </a>
     </section>
   )
 }

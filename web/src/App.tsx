@@ -3,15 +3,14 @@ import { Download, Play, Timer, Route, Box, Activity } from "lucide-react"
 import type { Release } from "./model"
 import { Brand, Header } from "./components/Header"
 import { Playground } from "./live/Playground"
+import { trialResults } from "./leaderboard/trials"
 import { Leaderboard } from "./components/Leaderboard"
 import { Quickstart } from "./components/Quickstart"
 import { Gallery, ReplayDialog, useReplays } from "./components/Replays"
 import { ButtonLink } from "./components/ui/button"
 
 function Metrics({ release }: { release: Release }) {
-  const population = Math.max(
-    ...release.suites.scaling.rows.flatMap((row) => row.scaling.map((point) => point.units)),
-  )
+  const population = release.suites.scaling.max_units
   const stats = [
     { icon: Route, value: release.suites.reference.courses, label: "Standard courses" },
     { icon: Box, value: population.toLocaleString("en-US"), label: "Units at scale" },
@@ -116,7 +115,7 @@ export function App({ release }: { release: Release }) {
           <Metrics release={release} />
           <div className="wrap-site divide-y">
             <Playground />
-            <Leaderboard suites={release.suites} />
+            <Leaderboard published={release.models == null ? null : trialResults(release.models)} />
             <Gallery {...gallery} />
             <Quickstart release={release} />
           </div>

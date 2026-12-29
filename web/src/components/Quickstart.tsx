@@ -1,9 +1,22 @@
 import { ArrowDownToLine, Check, ChevronDown, Copy, Download, Terminal } from "lucide-react"
 import { useEffect, useState } from "react"
-import type { Release } from "@/model"
+import type { Release, Workload } from "@/model"
 import { Button, ButtonLink } from "./ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs"
+
+const reports: Record<Workload, string> = {
+  reference: "Standard",
+  armor: "Armor",
+  orders: "Tactics",
+  control: "Control",
+  groups: "Groups",
+  dynamics: "Dynamics",
+  logistics: "Logistics",
+  scale: "Load",
+  endurance: "Endurance",
+  scaling: "Scaling",
+}
 
 const commands = [
   {
@@ -172,6 +185,37 @@ export function Quickstart({ release }: { release: Release }) {
           </a>
         </div>
       </Tabs>
+      <details id="planner-reports" className="group border-t pt-2 lg:col-span-2">
+        <summary className="text-muted-foreground flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm hover:text-white">
+          Archived planner reports <ChevronDown className="size-4 group-open:rotate-180" />
+        </summary>
+        <p className="text-muted-foreground mb-3 text-[13px]">
+          These runs compare the built-in algorithms under earlier vehicle spacing rules.
+        </p>
+        <div className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+          {(Object.keys(reports) as Workload[])
+            .filter((id) => release.suites[id])
+            .map((id) => (
+              <div key={id} className="flex items-center justify-between border-t text-sm">
+                <a
+                  className="inline-flex min-h-11 grow items-center hover:underline"
+                  href={id + ".html"}
+                >
+                  {reports[id]}
+                </a>
+                <a
+                  className="text-muted-foreground inline-flex min-h-11 items-center gap-1.5 text-xs hover:text-white"
+                  aria-label={"Download " + reports[id] + " JSON"}
+                  href={id + ".json"}
+                  download
+                >
+                  <ArrowDownToLine className="size-3.5" />
+                  JSON
+                </a>
+              </div>
+            ))}
+        </div>
+      </details>
     </section>
   )
 }

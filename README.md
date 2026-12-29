@@ -2,7 +2,7 @@
 
 [![Traffic Challenge — RTS pathfinding benchmark](https://traffic-challenge.vercel.app/social.svg)](https://traffic-challenge.vercel.app/)
 
-[MIT license](LICENSE) · [Play in the browser](https://traffic-challenge.vercel.app/#playground) · [Compare planners](https://traffic-challenge.vercel.app/#leaderboard) · [Explore replays](https://traffic-challenge.vercel.app/#replays)
+[MIT license](LICENSE) · [Play in the browser](https://traffic-challenge.vercel.app/#playground) · [LLM leaderboard](https://traffic-challenge.vercel.app/#leaderboard) · [Explore replays](https://traffic-challenge.vercel.app/#replays)
 
 **Can your planner get everyone through a bottleneck in real time?** Route tanks, cars and pedestrians through a changing road network. A Rust simulator owns motion, collisions and scoring. Your solver sees the same snapshot as every other entrant and chooses one velocity per controlled actor, 30 times a second.
 
@@ -26,11 +26,11 @@ Playground includes five standard courses and all five armor courses at seed zer
 
 Drag the timeline to pause and inspect a turn. Arrow keys on the slider move one tick at a time. Rewinding restores orders and reverse gear at that instant. Play continues with the recorded commands. Issuing a new order or changing gear after rewinding replaces the later commands.
 
-The [leaderboard](https://traffic-challenge.vercel.app/#leaderboard) opens by model. Pick a built-in planner to see its results across suites. Expand a row to compare the other planners on that suite. The pass count includes only suites the planner entered.
+The [LLM leaderboard](https://traffic-challenge.vercel.app/#leaderboard) compares coding models by the median score of their traffic planners. Failed attempts count as zero. The [pilot](PILOT.md) used one unnamed model, so its six sessions do not appear as separate competitors.
 
-For AI model comparisons, record the version in the `model` field of every [trial](PROTOCOL.md#coding-agent-track). Open the resulting `agents.json` under [AI trials](https://traffic-challenge.vercel.app/?board=ai#leaderboard). Results stay local to the tab. The pilot recorded a single unnamed model, so its session aliases cannot identify different models.
+Record the model version in each [trial](PROTOCOL.md#coding-agent-track). Choose **Open local report** to view the resulting `agents.json` in your browser. The file stays in that tab.
 
-The published leaderboard and recordings preserve the original 0.5 measurements. The current Starter in the playground and source archive accounts for rotated corners, extra vehicle clearance and opposing lanes. Rebuild each entry and judge them together for a fresh comparison.
+The [archived planner reports](https://traffic-challenge.vercel.app/#planner-reports) and recordings preserve the original 0.5 measurements. The current Starter in the playground and source archive accounts for rotated corners, extra vehicle clearance and opposing lanes. Rebuild each entry and judge them together for a fresh comparison.
 
 Browser runs are unranked. The browser also runs the physics in Wasm, while the official judge runs physics natively. Small numerical differences can change crowd outcomes. Use the judge for competition and the replay lab for exact recorded results.
 

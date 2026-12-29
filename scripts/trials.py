@@ -139,15 +139,32 @@ def aggregate(report, ledger):
             "agents": results}
 
 
+def site_data(data):
+    """Public rows omit private layouts, machine details, files and session names."""
+    if data.get("group_by") != "model":
+        raise ValueError("only model-labeled rounds can appear on the LLM leaderboard")
+    fields = ("score", "elapsed_seconds", "cost_usd", "failure")
+    agents = {name: {"trials": [{key: t[key] for key in fields} for t in entry["trials"]]}
+              for name, entry in data["agents"].items()}
+    return {key: data[key] for key in ("group_by", "evaluation", "budget_seconds",
+                                       "budget_usd", "judge_sha256", "pack_sha256",
+                                       "starter_sha256", "repeat")} | {"agents": agents}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("ledger", type=Path)
     parser.add_argument("--out", type=Path, help="write JSON and a shareable HTML report")
+    parser.add_argument("--site-data", type=Path, help="export a model round without private inputs")
     args = parser.parse_args()
     data = aggregate(load_report(args.report), json.loads(args.ledger.read_bytes()))
+    if args.site_data:
+        check_output(args.site_data, [args.report, args.ledger, args.out])
+        save(args.site_data, site_data(data))
     if not args.out:
-        print(json.dumps(data, indent=2, allow_nan=False))
+        if not args.site_data:
+            print(json.dumps(data, indent=2, allow_nan=False))
         return
     check_output(args.out, [args.report, args.ledger])
     save(args.out, data)

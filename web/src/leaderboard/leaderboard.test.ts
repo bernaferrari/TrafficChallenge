@@ -1,25 +1,5 @@
 import assert from "node:assert/strict"
-import { byModel, bySuite, initialSelection, type Results } from "./results"
 import { trialResults } from "./trials"
-
-const example = {
-  reference: {
-    rows: [{ planner: "starter", within_budget: true }],
-    failures: { hybrid: "Memory limit" },
-  },
-  armor: { rows: [{ planner: "hybrid", within_budget: false }], failures: {} },
-} as unknown as Results
-assert.equal(initialSelection("", example).view, "model")
-assert.equal(initialSelection("?model=hybrid", example).model, "hybrid")
-assert.equal(initialSelection("?board=ai", example).view, "ai")
-assert.equal(initialSelection("?suite=armor", example).view, "suite")
-assert.equal(initialSelection("?suite=unknown", example).suite, "reference")
-assert.equal(bySuite(example, "reference")[1].error, "Memory limit")
-assert.equal(byModel(example, "starter").passed, 1)
-assert.equal(byModel(example, "starter").entries.length, 1)
-assert.equal(byModel(example, "hybrid").entries.length, 2)
-assert.equal(byModel(example, "hybrid").passed, 0)
-assert.deepEqual(byModel(example, "direct").entries, [])
 
 const pass = { module: "a.wasm", elapsed_seconds: 5, score: 80, failure: null }
 const fail = { ...pass, module: null, failure: "missing submission" }
@@ -32,14 +12,17 @@ const round = {
 }
 const parsed = trialResults(round)
 assert.deepEqual(
-  parsed.rows.map((r) => [r.name, r.rank, r.median, r.gain, r.failed]),
+  parsed.rows.map((r) => [r.name, r.median, r.failed]),
   [
-    ["A", 1, 40, -15, 1],
-    ["B", 1, 40, -15, 1],
-    ["C", 3, 0, -55, 2],
+    ["A", 40, 1],
+    ["B", 40, 1],
+    ["C", 0, 2],
   ],
 )
-assert.equal(trialResults({ ...round, group_by: undefined }).identity, "Agent")
+for (const group_by of [undefined, "agent", "planner"]) {
+  assert.throws(() => trialResults({ ...round, group_by }), /model name/)
+}
+assert.ok(parsed.rows.every((row) => !("rank" in row)))
 assert.throws(() => trialResults({ ...round, budget_seconds: 2 }), /over-budget/)
 assert.throws(
   () => trialResults({ ...round, agents: { ...round.agents, C: { trials: [pass] } } }),
@@ -49,4 +32,8 @@ assert.throws(
   () => trialResults({ ...round, agents: { A: { trials: [{ ...pass, module: null }] } } }),
   /module/,
 )
-assert.throws(() => trialResults({ contestants: [] }), /trials.py/)
+assert.throws(() => trialResults({ contestants: [] }), /model name/)
+
+// Published rows deliberately omit filenames and session identifiers.
+const trial = { score: 70, failure: null, elapsed_seconds: 9, cost_usd: null }
+assert.equal(trialResults({ ...round, agents: { A: { trials: [trial] } } }).rows[0].median, 70)

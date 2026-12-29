@@ -11,7 +11,7 @@ import arena
 import bench
 from report import write_html, write_trials
 from test_benchmark import sample, solver
-from trials import aggregate
+from trials import aggregate, site_data
 
 
 class TrialWorkloads(unittest.TestCase):
@@ -28,6 +28,17 @@ class TrialWorkloads(unittest.TestCase):
                                               for course in bench.STANDARD))
                                for name, score in [("starter.wasm", 70), ("run.wasm", 57)]])
         bench.rank(self.report)
+
+    def test_public_model_summary_excludes_private_inputs(self):
+        with self.assertRaisesRegex(ValueError, "model"):
+            site_data(aggregate(self.report, self.ledger))
+        self.ledger["trials"][0]["model"] = "Test model"
+        public = site_data(aggregate(self.report, self.ledger))
+        self.assertEqual(site_data(public), public)
+        self.assertNotIn("pack", public)
+        self.assertNotIn("machine", public)
+        self.assertEqual(set(public["agents"]["Test model"]["trials"][0]),
+                         {"score", "elapsed_seconds", "cost_usd", "failure"})
 
     def test_commitment_and_loss_are_visible_in_both_reports(self):
         self.assertIn("unverified", aggregate(self.report, self.ledger)["evaluation"])

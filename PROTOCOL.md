@@ -106,7 +106,7 @@ Rank eligible entries by descending unrounded mean score with equal scores tied.
 
 The [leaderboard](scripts/leaderboard.py) matches results by course, seed and order. By default the reference is starter.wasm or the first valid submission. An explicit reference that fails has no paired estimate. Differences are entrant minus reference. Wins, ties, losses and worst regression count cases once. Order spread is the range over permutations of one course and seed. It includes the effects of contact accumulation order and referee tie-breaking as well as the planner's decisions. Layout dispersion uses the population standard deviation of layout means.
 
-For four or more distinct layouts, the report uses 2,000 deterministic bootstrap resamples of whole layout IDs (seed shifted right by three), retaining all courses, orientations and orders in each sampled cluster. The middle 95% estimates uncertainty in the case-weighted mean or mean paired difference under layout resampling. With very few clusters treat intervals as exploratory. Orders and repeated timings do not supply independent layouts. A public two-layout leaderboard therefore shows no interval. Judge-produced raw cases are authoritative. Re-rendering checks manifest coverage and recomputes rankings. It cannot authenticate edited JSON.
+For four or more distinct layouts, the report uses 2,000 deterministic bootstrap resamples of whole layout IDs (seed shifted right by three), retaining all courses, orientations and orders in each sampled cluster. The middle 95% estimates uncertainty in the case-weighted mean or mean paired difference under layout resampling. With very few clusters treat intervals as exploratory. Orders and repeated timings do not supply independent layouts. A public two-layout planner report therefore shows no interval. Judge-produced raw cases are authoritative. Re-rendering checks manifest coverage and recomputes rankings. It cannot authenticate edited JSON.
 
 ## Coding agent track
 
@@ -137,7 +137,16 @@ The ledger supplies observations. The tool does not invoke models or monitor the
 python3 scripts/trials.py runs/round.json ledger.json --out runs/agents.json
 ```
 
-Select **Leaderboard → AI trials → Open results** on the website and choose `runs/agents.json`. The browser reads the file locally. Load one round at a time to keep the judge, starter and budget consistent. Keep the original judge report and ledger to verify the results.
+For model-labeled rounds, select **Leaderboard → Open local report** on the website and choose `runs/agents.json`. The browser reads the file locally. Load one round at a time to keep the judge, starter and budget consistent. Keep the original judge report and ledger to verify the results.
+
+To publish one round on the LLM leaderboard, export the public fields and rebuild the site.
+
+```sh
+python3 scripts/trials.py runs/round.json ledger.json --site-data web/models.json
+python3 scripts/build_site.py
+```
+
+`web/models.json` is public and included in the source archive. The export keeps model names, evaluation conditions, judge and input digests, and individual scores, times, costs and failure reasons. It omits layouts, machine details, filenames and session names. Leave the file as `null` until a named round is available.
 
 Missing, late, over-budget and invalid attempts score zero. The starter must qualify. Report the median gain versus starter, all individual scores, failure and regression rates, worst losses and effort. Gains per hour and dollar use total gain divided by total elapsed hours or spend. The worst course loss is the most negative change in a course mean relative to the starter. Failed attempts have no course comparison. A single best attempt is a poor estimate of repeatability.
 
