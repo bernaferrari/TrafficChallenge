@@ -55,7 +55,7 @@ impl Hull {
     }
 
     // Minimum vector that separates the second hull from the first.
-    fn separate(self, b: Self, d: Vec2) -> Vec2 {
+    fn separate(self, b: Self, d: Vec2, vehicle_gap: f32) -> Vec2 {
         match (self.disc, b.disc) {
             (true, true) => radial_push(d, self.half.x + b.half.x),
             (false, true) => self.push_disc(d, b.half.x),
@@ -65,7 +65,7 @@ impl Hull {
                 let mut push = Vec2::ZERO;
                 for axis in [self.axis, self.axis.perp(), b.axis, b.axis.perp()] {
                     let projection = d.dot(axis);
-                    let depth = self.span(axis) + b.span(axis) - projection.abs();
+                    let depth = self.span(axis) + b.span(axis) + vehicle_gap - projection.abs();
                     if depth <= SLOP {
                         return Vec2::ZERO;
                     }
@@ -197,7 +197,7 @@ pub fn overlap(grid: &Grid, a: &Agent, b: &Agent) -> f32 {
         return 0.;
     }
     Hull::of(grid, a)
-        .separate(Hull::of(grid, b), b.pos - a.pos)
+        .separate(Hull::of(grid, b), b.pos - a.pos, 0.)
         .length()
 }
 
@@ -305,6 +305,7 @@ pub struct Physics {
     corrections: Vec<Vec2>,
     correction_distance: f64,
     pushes: Vec<f32>,
+    blocked_drivers: Vec<usize>,
 }
 
 impl Physics {
@@ -340,6 +341,9 @@ impl Physics {
         self.pushes.fill(0.);
         self.hulls.clear();
         self.diameter = 2. * grid.half(Kind::Infantry).x;
+        // Padding along both axes can reach sqrt(2) times the face gap at
+        // a corner. Include it in the pair search, never in a wall sweep.
+        let padding = std::f32::consts::SQRT_2 * grid.vehicle_gap();
         for (a, &cmd) in agents.iter_mut().zip(commands) {
             if !a.active() {
                 self.hulls.push(Hull::of(grid, a));
@@ -347,7 +351,7 @@ impl Physics {
             }
             let hull = drive(terrain(a), a, cmd);
             if !hull.disc {
-                self.diameter = self.diameter.max(2. * hull.half.length());
+                self.diameter = self.diameter.max(2. * hull.half.length() + padding);
             }
             self.hulls.push(hull);
         }
@@ -366,18 +370,36 @@ impl Physics {
             {
                 if push != Vec2::ZERO {
                     let step = hull.travel(terrain(a), a.pos, push.clamp_length_max(2.));
+                    // Two moving drivers share a contact. Once their combined
+                    // correction consumes half the safety gap, shed excess
+                    // closing speed. Sideways nudges never add drive.
+                    if !hull.disc && a.velocity.dot(push) < 0. {
+                        let speed = a.velocity.dot(hull.axis);
+                        let lost =
+                            (push.dot(hull.axis).abs() - grid.vehicle_gap() * 0.25).max(0.) / DT;
+                        a.velocity = hull.axis * (speed.abs() - lost).max(0.).copysign(speed);
+                    }
                     self.correction_distance += f64::from(step.length());
                     self.pushes[id] += step.length();
                     a.pos += step;
                 }
             }
         }
-        self.pairs(grid, agents, false)
+        // A driver still intersecting another chassis must not carry forward
+        // momentum into it next tick. Only stop inward motion, after the
+        // immutable pair sweep. Keep reversing away and sliding past legal.
+        let residual = self.pairs(grid, agents, false);
+        for i in self.blocked_drivers.drain(..) {
+            agents[i].velocity = Vec2::ZERO;
+        }
+        residual
     }
 
     fn pairs(&mut self, grid: &Grid, agents: &[Agent], resolve: bool) -> usize {
         // Smaller bins keep all-pedestrian crowds close to linear even at
         // 100,000 actors. A diagonal bounds every orientation of a chassis.
+        // Keep scoring actual penetrations separately from clearance corrections.
+        let gap = if resolve { grid.vehicle_gap() } else { 0. };
         let diameter = self.diameter;
         let width = ((grid.width as f32 * grid.cell) / diameter).ceil() as usize + 2;
         let height = ((grid.height as f32 * grid.cell) / diameter).ceil() as usize + 2;
@@ -407,9 +429,20 @@ impl Physics {
                             continue;
                         }
                         let other = self.hulls[j];
-                        let push = hull.separate(other, d);
+                        let push = hull.separate(other, d, gap);
                         if !resolve {
-                            count += usize::from(push.length_squared() > RESIDUAL * RESIDUAL);
+                            if push.length_squared() <= RESIDUAL * RESIDUAL {
+                                continue;
+                            }
+                            count += 1;
+                            if !hull.disc && !other.disc {
+                                if push.dot(a.velocity) > 0. {
+                                    self.blocked_drivers.push(i);
+                                }
+                                if push.dot(b.velocity) < 0. {
+                                    self.blocked_drivers.push(j);
+                                }
+                            }
                             continue;
                         }
                         if push != Vec2::ZERO {
@@ -670,6 +703,73 @@ mod tests {
             assert!(pair[1].pos.x < 140.);
             assert_eq!(overlap(&grid, &pair[0], &pair[1]), 0.);
         }
+    }
+
+    #[test]
+    fn unresolved_contact_stops_a_driver_but_allows_reversing_out() {
+        let grid = Grid::new(60, 40, 10.);
+        let mut tank = agent(Kind::LightTank, 100., 100.);
+        tank.goal = Some(Vec2::new(400., 100.));
+        let obstacle = agent(Kind::HeavyTank, 120., 100.);
+        let mut physics = Physics::default();
+        for reverse in [false, true] {
+            let mut pair = [tank, obstacle];
+            let cmd = Command {
+                reverse,
+                velocity: Vec2::X * if reverse { -10. } else { 10. },
+            };
+            assert_eq!(
+                physics.step(&grid, &mut pair, &[cmd, Command::default()]),
+                1
+            );
+            assert_eq!(pair[0].velocity.x < 0., reverse);
+            assert!(pair[0].velocity.x <= 0.);
+            assert_eq!(pair[1].pos, obstacle.pos);
+        }
+    }
+
+    #[test]
+    fn a_turning_scout_respects_a_parked_heavy_without_inflating_wall_contacts() {
+        let mut grid = Grid::new(60, 40, 10.);
+        let mut physics = Physics::default();
+        for scale in [0.9, 1.] {
+            grid.dynamics.size = scale;
+            let mut heavy = agent(Kind::HeavyTank, 250., 180.);
+            heavy.heading = 0.3;
+            let normal = Vec2::from_angle(heavy.heading);
+            let mut light = agent(Kind::LightTank, 0., 0.);
+            light.heading = 0.95;
+            light.goal = Some(heavy.pos);
+            let span = grid.half(heavy.kind).x + Hull::of(&grid, &light).span(normal);
+            light.pos = heavy.pos + normal * (span + 1.);
+            assert_eq!(overlap(&grid, &light, &heavy), 0.);
+            for mut pair in [[light, heavy], [heavy, light]] {
+                assert_eq!(physics.step(&grid, &mut pair, &[Command::default(); 2]), 0);
+                let parked = usize::from(pair[0].kind == Kind::LightTank);
+                assert_eq!(pair[parked].pos, heavy.pos);
+                let gap = (pair[1 - parked].pos - heavy.pos).dot(normal) - span;
+                assert!((gap - grid.vehicle_gap()).abs() < 0.001);
+                assert_eq!(physics.pushes()[parked], 0.);
+                assert!(physics.pushes()[1 - parked] > 0.);
+                physics.step(&grid, &mut pair, &[Command::default(); 2]);
+                assert_eq!(physics.correction_distance(), 0.);
+            }
+        }
+    }
+
+    #[test]
+    fn clearance_includes_diagonally_adjacent_vehicles_outside_the_bare_hull_radius() {
+        let grid = Grid::new(60, 40, 10.);
+        let a = agent(Kind::HeavyTank, 100., 100.);
+        let b = agent(Kind::HeavyTank, 146., 130.);
+        let mut pair = [a, b];
+        assert!(a.pos.distance(b.pos) > 2. * grid.half(a.kind).length());
+        let mut physics = Physics::default();
+        let count = physics.step(&grid, &mut pair, &[Command::default(); 2]);
+        assert_eq!(count, 0);
+        assert_eq!(overlap(&grid, &a, &b), 0.);
+        assert!(physics.correction_distance() > 0.);
+        assert_eq!(pair[0].pos + pair[1].pos, a.pos + b.pos);
     }
 
     #[test]

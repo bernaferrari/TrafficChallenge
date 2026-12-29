@@ -339,7 +339,7 @@ export function Leaderboard({ suites: results }: { suites: Release["suites"] }) 
             {suite.machine.startsWith("macOS-") && suite.machine.includes("-arm64-")
               ? "Apple silicon (macOS)"
               : suite.machine}
-            . The live Starter planner has since changed.
+            . These runs predate the current vehicle spacing and Starter planner.
           </p>
           <div className="flex gap-6">
             <a

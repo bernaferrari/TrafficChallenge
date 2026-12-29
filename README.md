@@ -78,9 +78,11 @@ On this layout the starter drives into the dividers. The hybrid planner traces e
 
 ## How to interpret a run
 
+The bundled standings and recordings predate the vehicle clearance change. Use the live playground or rerun the judge to see current spacing. Compare scores only within runs using the same judge binary.
+
 Actor permutations hold geometry fixed. Order sensitivity includes changes in the simulator, including boarding tie-breaks and floating-point contact accumulation, as well as the planner’s own tie-breaks. Compare planners under exactly the same permutations. Test several layouts before drawing conclusions from a close result.
 
-The vehicle model makes some RTS simplifications. Cars can pivot in place. Vehicle collisions split the position correction evenly between vehicles, including different tank classes. Infantry yield to vehicles. These rules favor predictable traffic over rigid-body fidelity.
+The vehicle model makes some RTS simplifications. Cars can pivot in place. Cars and tanks aim to leave four world units between hulls at nominal scale, including during turns. A narrow gate still needs to fit only the vehicle itself. Two ordered vehicles share a spacing correction equally. A vehicle passing a parked neighbor absorbs the full correction. Dense queues can compress the gap. Infantry yield to vehicles. These rules favor predictable traffic over rigid-body fidelity.
 
 ## Pick a workload
 

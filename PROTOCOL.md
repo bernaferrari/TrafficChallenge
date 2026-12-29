@@ -25,6 +25,10 @@ Local speed and grip multipliers on mud are 0.38 and 0.50 for cars, 0.68 and 0.7
 
 Static checks cover placement, passage clearance and connectivity. The deadline uses the slowest individual's shorter route through either opening, acceleration, braking, settling and a seeded queue allowance. This checks individual reachability. It does not prove that all actors can simultaneously meet the deadline. Reversal changes ramps and demand. The roads have no enforced one-way rule.
 
+### Vehicle clearance
+
+During both correction passes, the separating-axis test reserves a **single shared gap** of `4 × size` world units between vehicle hulls on the same deck. Terrain, pedestrians and checks for physical overlap use the original body dimensions. The bounded corrections can leave a smaller gap in a queue. They count toward pushed distance. Longitudinal pressure beyond a quarter of the nominal pair gap per driver reduces closing speed. A driver still moving into a vehicle with more than 0.5 units of residual penetration stops. Compare results only under identical judge hashes. The archived reference recordings use earlier physics.
+
 ### Tactical orders
 
 Player-issued orders can affect only a subset of groups. Each affected actor sees the current assigned post through its usual goal. A moving formation updates those posts at 30 Hz. At an order boundary, a new leg for the same group takes precedence. Otherwise its final destination returns. Actors retain their velocity and heading throughout. Future targets and change times stay private until issued. No weapons or damage simulation is required.

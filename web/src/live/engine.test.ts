@@ -3,7 +3,32 @@ import assert from "node:assert/strict"
 import { courses } from "./courses"
 import { Camera } from "./camera"
 import { pickSquad } from "./units"
-import { open } from "./engine"
+import { open, type World } from "./engine"
+
+// Independent projection check on the live Wasm poses. A center-distance
+// check misses the long side of a heavy tank when it swings around a scout.
+function checkClearance(units: World["units"], tick: number) {
+  for (const a of units) {
+    if (a.kind !== "light") continue
+    for (const b of units) {
+      if (b.kind !== "heavy") continue
+      const extent = (u: typeof a, axis: number) =>
+        u.halfLength * Math.abs(Math.cos(u.angle - axis)) +
+        u.halfWidth * Math.abs(Math.sin(u.angle - axis))
+      const gap = (axis: number) =>
+        Math.abs((b.x - a.x) * Math.cos(axis) + (b.y - a.y) * Math.sin(axis)) -
+        extent(a, axis) -
+        extent(b, axis)
+      const distance = Math.max(
+        gap(a.angle),
+        gap(a.angle + Math.PI / 2),
+        gap(b.angle),
+        gap(b.angle + Math.PI / 2),
+      )
+      assert.ok(distance >= 2, `Mixed armor tick ${tick}: only ${distance} units of clearance`)
+    }
+  }
+}
 
 for (const [course, { id, count }] of courses.entries()) {
   for (let planner = 0; planner < 4; planner++) {
@@ -26,10 +51,14 @@ for (const [course, { id, count }] of courses.entries()) {
       const start = structuredClone(world.units)
       assert.equal(world.advance(0), 0)
       assert.deepEqual(world.units, start)
-      for (let t = 0; t < world.duration; t += 8) {
-        const steps = Math.min(8, world.duration - t)
+      const inspect = id === "mixed-armor" && planner === 0
+      const batch = inspect ? 1 : 8
+      for (let t = 0; t < world.duration; t += batch) {
+        const steps = Math.min(batch, world.duration - t)
         assert.equal(world.advance(steps), t + steps)
+        if (inspect) checkClearance(world.units, t + steps)
       }
+      if (inspect) assert.ok(world.settledAt > 0, "Mixed armor must still finish")
       assert.ok(world.units.some((a, i) => a.x !== start[i].x || a.y !== start[i].y))
       for (const a of world.units) {
         assert.ok(

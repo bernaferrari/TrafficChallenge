@@ -152,7 +152,7 @@ export function Gallery({
       <p className="text-muted-foreground mt-2.5 max-w-2xl text-[15px] leading-6">
         {highlights
           ? "Watch a squad escape artillery fire or open either parking run to compare planners."
-          : "Open a run to compare two planners with the same seed and starting positions."}
+          : "These recordings predate the new vehicle spacing. Try the Playground for live runs."}
       </p>
       <div
         className={

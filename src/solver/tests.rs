@@ -113,7 +113,7 @@ fn convoy_brakes_for_a_turning_corner_but_passes_a_parallel_hull() {
     let mut pair = [
         a,
         Agent {
-            pos: a.pos + Vec2::new(2. * half.x + 4., 2. * half.y + 3.),
+            pos: a.pos + Vec2::new(2. * half.x + 4., 2. * half.y + grid.vehicle_gap()),
             velocity: Vec2::X * 4.,
             ..a
         },
@@ -149,6 +149,13 @@ fn opposing_convoys_reserve_separate_lanes_wide_enough_for_heavy_tanks() {
             grid.block(29, y);
         }
     }
+    // A second divider on the same road must keep its directional lanes
+    // even when the closer physical lane would cut across oncoming armor.
+    for y in 0..40 {
+        if !(10..17).contains(&y) {
+            grid.block(39, y);
+        }
+    }
     let east = Agent {
         kind: Kind::HeavyTank,
         group: 0,
@@ -166,12 +173,47 @@ fn opposing_convoys_reserve_separate_lanes_wide_enough_for_heavy_tanks() {
     let mut roads = Roads::survey(&grid, &[east, west]);
     let eastbound = roads.reserve(&grid, &east, east.goal.unwrap());
     let westbound = roads.reserve(&grid, &west, west.goal.unwrap());
-    assert_eq!((eastbound.len(), westbound.len()), (1, 1));
-    assert_ne!(eastbound[0].lane, westbound[0].lane);
+    assert_eq!((eastbound.len(), westbound.len()), (2, 2));
+    for (out, back) in eastbound.iter().zip(westbound.iter().rev()) {
+        assert!(roads.lanes[out.lane].center < roads.lanes[back.lane].center);
+    }
     assert!(
         roads
             .lanes
             .iter()
             .all(|lane| lane.width >= 2. * grid.half(east.kind).y)
+    );
+}
+
+#[test]
+fn light_tanks_leave_room_for_a_heavy_from_another_squad_to_turn() {
+    let grid = Grid::new(80, 60, 10.);
+    let scout = Agent {
+        kind: Kind::LightTank,
+        heading: 0.,
+        group: 0,
+        pos: Vec2::new(100., 100.),
+        velocity: Vec2::X * 60.,
+        goal: Some(Vec2::new(600., 100.)),
+    };
+    let heavy = Agent {
+        kind: Kind::HeavyTank,
+        group: 1,
+        velocity: Vec2::X * 20.,
+        pos: scout.pos + Vec2::new(40., 26.),
+        ..scout
+    };
+    let mut neighbors = Neighbors::default();
+    let mut pace = |leader: Agent| {
+        let pair = [scout, leader];
+        neighbors.rebuild(&grid, &pair);
+        neighbors.steer(&grid, &pair, 0, Vec2::X, 60., true).x
+    };
+    assert_eq!(pace(heavy), 60.);
+    assert!(
+        pace(Agent {
+            heading: std::f32::consts::FRAC_PI_4,
+            ..heavy
+        }) < 30.
     );
 }

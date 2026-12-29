@@ -258,6 +258,12 @@ impl Grid {
         self.profile(kind).half * self.dynamics.size
     }
 
+    /// Hull-to-hull clearance for two vehicles. Walls and pedestrians use
+    /// their physical footprints, so a single vehicle still fits a narrow cut.
+    pub fn vehicle_gap(&self) -> f32 {
+        4. * self.dynamics.size
+    }
+
     pub fn block(&mut self, x: usize, y: usize) {
         assert!(x < self.width && y < self.height);
         self.blocked[y * self.width + x] = true;

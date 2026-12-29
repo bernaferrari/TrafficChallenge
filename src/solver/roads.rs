@@ -123,11 +123,12 @@ impl Roads {
             if agent.pos[x].min(goal[x]) >= road.entry || agent.pos[x].max(goal[x]) <= road.exit {
                 continue;
             }
-            // Split a two-lane road into one lane per direction. A series
-            // of junctions needs free lane choice between successive gates.
+            // Keep opposing columns on separate sides at every two-lane
+            // crossing. An earlier divider must not cancel the reservation
+            // at the next bottleneck when a formation receives new orders.
             let preferred = self
                 .low_side
-                .filter(|_| self.strips.len() == 1 && strip.len() == 2)
+                .filter(|_| strip.len() == 2)
                 .map(|lower| strip.start + usize::from(lower != side));
             let travel = |index: usize| {
                 let lane = self.lanes[index];

@@ -340,20 +340,25 @@ impl Neighbors {
                     if ahead <= 0. || ahead > CELL {
                         continue;
                     }
-                    // In a convoy the leader can brake and swing across the
-                    // follower's path. Cross traffic instead needs room to
-                    // pass without both drivers yielding to each other.
-                    let convoy =
-                        a.group == b.group && a.kind != Kind::Infantry && b.kind != Kind::Infantry;
+                    // A turning corner can swing into the lane regardless of
+                    // squad membership. Keep the same side clearance as the
+                    // contact solver and reserve extra braking room ahead.
+                    let vehicles = a.kind != Kind::Infantry && b.kind != Kind::Infantry;
                     let peer = grid.half(b.kind);
-                    let (half, other, buffer) = if convoy {
+                    let (half, other, clearance, buffer) = if vehicles {
                         let rotated = self.vehicle_span(peer, j, front);
                         let swinging = turning.y > base.y + 0.5 || rotated.y > peer.y + 0.5;
-                        (turning, rotated, if swinging { 2.5 } else { 1. })
+                        let clearance = grid.vehicle_gap();
+                        (
+                            turning,
+                            rotated,
+                            clearance,
+                            if swinging { clearance + 1.5 } else { clearance },
+                        )
                     } else {
-                        (base, peer, 1.)
+                        (base, peer, 1., 1.)
                     };
-                    let width = half.y + other.y + buffer;
+                    let width = half.y + other.y + clearance;
                     let offset = delta.dot(side);
                     if offset.abs() >= width {
                         continue;
@@ -376,7 +381,7 @@ impl Neighbors {
                         lateral += hand * urgency;
                     }
                     let follow = peer_speed.max(0.) + (gap - buffer) * 2.;
-                    let floor = if convoy && peer_speed > 1. {
+                    let floor = if vehicles && a.group == b.group && peer_speed > 1. {
                         0.
                     } else if aligned {
                         speed * 0.24
