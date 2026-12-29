@@ -20,6 +20,7 @@ function snapshot(world: World, tick: number, end: number): Stats {
     tick,
     end,
     reversed: world.reversed,
+    canUndo: world.canUndo,
     hz: world.hz,
     settledAt: world.settledAt,
     settled,

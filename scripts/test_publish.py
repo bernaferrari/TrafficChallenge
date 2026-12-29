@@ -69,7 +69,7 @@ class Publication(unittest.TestCase):
                           "web/private.json", "web/dist/site/app.js", "web/node_modules/test.ts"):
                 with self.subTest(extra=extra), self.assertRaises(ValueError):
                     check({**sources, extra: b""})
-            for name in ("Cargo.lock", "src/lib.rs", "src/replay/model.js", "scripts/bench.py",
+            for name in ("LICENSE", "detour.json", "Cargo.lock", "src/lib.rs", "src/replay/model.js", "scripts/bench.py",
                          "web/src/App.tsx", "web/package-lock.json"):
                 with self.subTest(missing=name), self.assertRaisesRegex(ValueError, "missing"):
                     check({k: v for k, v in sources.items() if k != name})

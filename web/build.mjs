@@ -1,6 +1,7 @@
+import { notices } from "./notices.mjs"
 import { build } from "esbuild"
 import { execFileSync } from "node:child_process"
-import { copyFileSync, rmSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { copyFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs"
 
 rmSync("dist/site", { recursive: true, force: true })
 mkdirSync("dist/site", { recursive: true })
@@ -72,15 +73,4 @@ await Promise.all([
   }),
 ])
 execFileSync(process.execPath, ["dist/test-demo.mjs"], { stdio: "inherit" })
-const fonts = [
-  "@fontsource-variable/inter",
-  "@fontsource/barlow-condensed",
-  "@fontsource/ibm-plex-mono",
-]
-const licenses = fonts.map(
-  (name) => name + "\n" + readFileSync("node_modules/" + name + "/LICENSE", "utf8"),
-)
-writeFileSync(
-  "dist/site/licenses.txt",
-  [readFileSync("NOTICE.txt", "utf8"), ...licenses].join("\n\n"),
-)
+writeFileSync("dist/site/licenses.txt", notices())

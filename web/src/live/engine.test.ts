@@ -2,6 +2,7 @@
 import assert from "node:assert/strict"
 import { courses } from "./courses"
 import { Camera } from "./camera"
+import { pickSquad } from "./units"
 import { open } from "./engine"
 
 for (const [course, { id, count }] of courses.entries()) {
@@ -122,6 +123,38 @@ try {
   assert.equal(history.reversed, 1)
   assert.equal(history.end, history.duration)
   assert.notDeepEqual(history.units, after)
+  assert.equal(history.undo(), 0)
+  history.seek(211)
+  assert.deepEqual(history.units, after)
+  assert.equal(history.undo(), 111)
+  history.seek(111)
+  assert.equal(history.reversed, 1)
+  assert.equal(history.undo(), 91)
+  history.seek(91)
+  assert.equal(history.reversed, 1)
+  assert.equal(history.end, history.duration)
+  assert.equal(history.undo(), 91)
+  history.seek(91)
+  assert.equal(history.reversed, 0)
+  assert.equal(history.edited, false)
+  assert.equal(history.canUndo, false)
+  assert.equal(history.undo(), undefined)
+  const tank = {
+    ...history.units[0],
+    x: 0,
+    y: 0,
+    angle: Math.PI / 2,
+    halfWidth: 5,
+    halfLength: 15,
+    group: 0,
+  }
+  const neighbor = { ...tank, x: 14, group: 1 }
+  assert.equal(pickSquad([tank], 0, 14, 0), 0)
+  assert.equal(pickSquad([tank], 14, 0, 0), undefined)
+  assert.equal(pickSquad([tank], 14, 0, 10), 0)
+  assert.equal(pickSquad([tank, neighbor], 14, 0, 10), 1)
+  assert.equal(pickSquad([neighbor, tank], 6, 0, 10), 0)
+  assert.equal(pickSquad([neighbor, tank], -16, 0, 10), undefined)
 } finally {
   history.close()
 }

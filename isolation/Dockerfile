@@ -7,6 +7,7 @@ RUN cargo build --locked --release --features judge --bin traffic-challenge
 FROM python:3.13-slim-bookworm
 WORKDIR /opt/traffic
 COPY --from=builder /build/target/release/traffic-challenge ./judge
+COPY LICENSE ./
 COPY scripts/ ./scripts/
 COPY isolation/entrypoint.sh ./
 USER 65532:65532

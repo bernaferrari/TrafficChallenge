@@ -1,0 +1,23 @@
+{
+  "schema": "traffic-trace-1",
+  "hz": 30,
+  "ticks": 360,
+  "width": 40,
+  "height": 20,
+  "cell": 10,
+  "blocked": [139,179,219,259,299,339,379,419,459,499,539,579,619,659],
+  "changes": [[90, false, [379,419,459]]],
+  "surface": [[0, "Mud", [58,59,60,98,99,100]], [180, "Firm", [58,59,60,98,99,100]]],
+  "units": {
+    "1": {
+      "kind": "Car", "group": 0, "pos": [45, 95], "velocity": [0, 0], "heading": 0,
+      "half": [9, 5], "speed": 55, "acceleration": 100, "turn_rate": 3.2,
+      "spawn": 0, "remove": null, "orders": [[0, [350, 95]], [150, [335, 160]]]
+    },
+    "2": {
+      "kind": "Car", "group": 1, "pos": [355, 115], "velocity": [0, 0], "heading": 3.14159,
+      "half": [9, 5], "speed": 55, "acceleration": 100, "turn_rate": 3.2,
+      "spawn": 0, "remove": null, "orders": [[15, [50, 115]]]
+    }
+  }
+}

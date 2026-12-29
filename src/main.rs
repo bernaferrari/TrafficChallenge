@@ -4,7 +4,7 @@ use traffic_challenge::{evaluation, replay::Replay, scenarios, solver::Solver};
 const USAGE: &str =
     "traffic-challenge [all|quick|field|tactics|armor|battlefield|control|dynamics|groups|logistics|scale|endurance|extreme|SCENE] [--seed N] [--json] [--replay FILE.html]
   --list [SUITE]  Show the available courses
-  --trace FILE    Run a local game capture instead of a generated course
+  --trace FILE    Run a custom JSON movement test
   --seed N        Vary layout, orientation and actor IDs (default 0)
   --order N       Permute actors independently of layout (default 0)
   --wasm FILE     Judge a compiled solver (requires --features judge)
@@ -112,9 +112,11 @@ fn execute() -> Result<(), String> {
     if trace.is_some() && (name.is_some() || order != 0 || seed != 0) {
         return Err("traces have fixed layouts and actor order".into());
     }
-    let name = name
-        .as_deref()
-        .unwrap_or(if trace.is_some() { "game-trace" } else { "all" });
+    let name = name.as_deref().unwrap_or(if trace.is_some() {
+        "custom-trace"
+    } else {
+        "all"
+    });
     let names = if let Some(names) = suite(name) {
         if names.is_empty() {
             return Err(format!("suite {name} is unavailable in this checkout"));

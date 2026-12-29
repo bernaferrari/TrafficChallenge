@@ -54,6 +54,9 @@ export async function open(course: number, planner: number) {
   // deterministic Wasm code. A new accepted edit replaces the future branch.
   type Edit = { tick: number; group: number } & ({ enabled: boolean } | { x: number; y: number })
   const edits: Edit[] = []
+  // A command after a rewind replaces a branch. Save only its displaced
+  // commands so undo can restore the original run, including future orders.
+  const history: { index: number; displaced: Edit[] }[] = []
   let tick = 0,
     next = 0,
     end = duration
@@ -71,21 +74,34 @@ export async function open(course: number, planner: number) {
   }
   function record(edit: Edit) {
     if (!apply(edit)) return false
-    edits.length = next
+    history.push({ index: next, displaced: edits.splice(next) })
+    if (history.length > 64) history.shift()
     edits.push(edit)
     next++
     end = lastOrder() + duration
     return true
   }
+  function reset() {
+    wasm.demo_close(handle)
+    handle = wasm.demo_open(course, planner)
+    tick = next = reverseGroups = 0
+  }
+  function undo() {
+    const change = history.pop()
+    if (!change) return
+    const at = edits[change.index].tick
+    edits.length = change.index
+    for (const edit of change.displaced) edits.push(edit)
+    end = lastOrder() + duration
+    reset()
+    // The session seeks in bounded chunks, including commands at tick zero.
+    return at
+  }
   function seek(target: number) {
     if (!Number.isInteger(target) || target < 0 || target > end) {
       throw new RangeError("Seek requires a tick within the current run")
     }
-    if (target < tick) {
-      wasm.demo_close(handle)
-      handle = wasm.demo_open(course, planner)
-      tick = next = reverseGroups = 0
-    }
+    if (target < tick) reset()
     let values: Float32Array
     do {
       while (edits[next]?.tick === tick) apply(edits[next++])
@@ -118,6 +134,13 @@ export async function open(course: number, planner: number) {
     groups,
     hz,
     duration,
+    undo,
+    get canUndo() {
+      return history.length > 0
+    },
+    get edited() {
+      return edits.length > 0
+    },
     get settledAt() {
       return settledAt
     },

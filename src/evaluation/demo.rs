@@ -37,6 +37,26 @@ struct Demo {
     preview: Vec<f32>,
 }
 
+// Search at most 32 candidates, nearest ring first. This cost is confined to
+// rejected interactive placements and never enters a planner or physics tick.
+fn nearby_offsets(cell: f32) -> impl Iterator<Item = Vec2> {
+    let directions = [
+        Vec2::X,
+        Vec2::NEG_X,
+        Vec2::Y,
+        Vec2::NEG_Y,
+        Vec2::ONE,
+        Vec2::NEG_ONE,
+        Vec2::new(-1., 1.),
+        Vec2::new(1., -1.),
+    ];
+    (1..=4).flat_map(move |ring| {
+        directions
+            .into_iter()
+            .map(move |v| v.normalize() * (ring as f32 * cell * 0.5))
+    })
+}
+
 impl Demo {
     fn new(course: usize, policy: u32) -> Option<Self> {
         let scene = scenarios::build(courses().nth(course)?, 0)?;
@@ -113,17 +133,44 @@ impl Demo {
         {
             return None;
         }
-        let offset = target - sum / count as f32;
-        let mut valid = true;
+        let requested = target - sum / count as f32;
+        let fits = |offset: Vec2| {
+            members.clone().all(|a| {
+                !hits_wall(
+                    g,
+                    &Agent {
+                        pos: a.goal.unwrap() + offset,
+                        ..*a
+                    },
+                )
+            })
+        };
+        // A small miss beside a wall should not require pixel-perfect aim.
+        // Only translate the formation, never accept a tap inside a wall.
+        let open = |point: Vec2| {
+            let (x, y) = g.tile(point);
+            !g.solid_for(group, x, y)
+        };
+        let offset = if !open(target) {
+            None
+        } else if fits(requested) {
+            Some(requested)
+        } else {
+            nearby_offsets(g.cell).find_map(|delta| {
+                let candidate = requested + delta;
+                (open(target + delta) && fits(candidate)).then_some(candidate)
+            })
+        };
+        let valid = offset.is_some();
+        let offset = offset.unwrap_or(requested);
         for a in members {
             let post = Agent {
                 pos: a.goal? + offset,
                 ..*a
             };
-            let blocked = hits_wall(g, &post);
+            let blocked = !valid && hits_wall(g, &post);
             self.preview
                 .extend([post.pos.x, post.pos.y, u8::from(blocked) as f32]);
-            valid &= !blocked;
         }
         self.preview[0] = u8::from(valid) as f32;
         valid.then_some(offset)
@@ -354,6 +401,34 @@ mod tests {
         assert_eq!(original, posts(&demo));
         assert!(demo.order(0, target));
         assert_eq!(expected, posts(&demo));
+    }
+
+    #[test]
+    fn near_edge_assist_preserves_every_post_and_matches_the_preview() {
+        let mut demo = Demo::new(0, 0).unwrap();
+        let target = Vec2::new(27., 120.);
+        let before = demo.world.agents.clone();
+        assert!(demo.aim(0, target).is_some());
+        let preview = demo.preview.clone();
+        assert!(demo.order(0, target));
+        let mut posts = preview[1..].as_chunks::<3>().0.iter();
+        let mut center = Vec2::ZERO;
+        let mut count = 0;
+        for (unit, old) in demo.world.agents.iter().zip(&before) {
+            if unit.group != 0 {
+                assert_eq!(unit.goal, old.goal);
+                continue;
+            }
+            let p = posts.next().unwrap();
+            let pos = unit.goal.unwrap();
+            assert_eq!([pos.x, pos.y, 0.], *p);
+            assert!(!hits_wall(&demo.world.grid, &Agent { pos, ..*unit }));
+            center += pos;
+            count += 1;
+        }
+        let shift = (center / count as f32).distance(target);
+        assert!(shift > 0. && shift <= demo.world.grid.cell * 2.);
+        assert!(posts.next().is_none());
     }
 
     #[test]

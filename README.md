@@ -2,7 +2,7 @@
 
 [![Traffic Challenge — RTS pathfinding benchmark](https://traffic-challenge.vercel.app/social.svg)](https://traffic-challenge.vercel.app/)
 
-[Play in the browser](https://traffic-challenge.vercel.app/#playground) · [Compare planners](https://traffic-challenge.vercel.app/#leaderboard) · [Explore replays](https://traffic-challenge.vercel.app/#replays)
+[MIT license](LICENSE) · [Play in the browser](https://traffic-challenge.vercel.app/#playground) · [Compare planners](https://traffic-challenge.vercel.app/#leaderboard) · [Explore replays](https://traffic-challenge.vercel.app/#replays)
 
 **Can your planner get everyone through a bottleneck in real time?** Route tanks, cars and pedestrians through a changing road network. A Rust simulator owns motion, collisions and scoring. Your solver sees the same snapshot as every other entrant and chooses one velocity per controlled actor, 30 times a second.
 
@@ -10,7 +10,7 @@ Version **0.5** runs offline after setup. It needs no game, assets, GPU, account
 
 [Read the blind pilot](PILOT.md) to see how three coding agents performed when the roads and objectives changed. Version 0.5 adds 28 courses, new movement penalties and Wasm ABI 4. Rebuild solver sources for this release. Keep scores separate from the frozen [0.4 reference](https://github.com/bernaferrari/TrafficChallenge/tree/5b95e77).
 
-**Start with the player experience.** Compare [control quality](CONTROL.md), [battlefield orders](BATTLEFIELD.md), [group orders and logistics](LOGISTICS.md), [scaling and endurance](PERFORMANCE.md) or a [recorded game case](TRACES.md). The standard 30-course layout remains the common comparison. Harder tasks have separate standings so that a good highway result cannot hide a broken factory.
+**Start with the player experience.** Compare [control quality](CONTROL.md), [battlefield orders](BATTLEFIELD.md), [group orders and logistics](LOGISTICS.md), [scaling and endurance](PERFORMANCE.md) or a [custom movement test](TRACES.md). The standard 30-course layout remains the common comparison. Harder tasks have separate standings so that a good highway result cannot hide a broken factory.
 
 ## Play in the browser
 
@@ -18,7 +18,9 @@ Open [the playground](https://traffic-challenge.vercel.app/#playground) or open 
 
 Start with **Mixed armor**. Six light tanks (22×14, 68 units/s) catch a column of four heavy tanks (44×28, 30 units/s) while six medium tanks (32×20, 48 units/s) approach from the other side. The upper gap is 20 units wide. Heavy tanks need the 90-unit lower road. Compare Starter and Direct to see how they handle the two crossings. These are synthetic profiles with different acceleration and turn limits. All three use the same tracked movement, reversing and hull collision rules.
 
-Select a numbered squad and click or tap to translate its formation. The whole formation must fit on clear ground. On a focused map, use arrows to aim, Enter to issue the order and Space to pause. A new order gives you another full course interval. Switching planners or courses resets the simulation. The clock pauses offscreen.
+Tap a unit or its numbered squad, then tap open ground. You can also drag from a unit to preview the formation and release to move. Drag empty ground to pan when zoomed in. The preview and the order use the same collision checks. A near miss on open ground can shift the formation by up to two cells to keep every unit clear. Red crosses flag blocked posts. A red ring marks a stuck unit.
+
+With the map focused, use 1–4 to select a squad, arrows to aim, Enter to send and Space to pause. Undo (Z) pauses at the last command and restores the previous orders, including any future commands replaced after rewinding. The demo keeps 64 undo steps. A new order gives you another full course interval. Switching planners or courses resets the simulation. The clock pauses offscreen.
 
 Playground includes five standard courses and all five armor courses at seed zero. Try **Back out** with Direct and switch on **Reverse squad 1** to free the heavy tanks. The switch changes the gear for the selected squad. The planner keeps steering. A new map order replaces that squad’s pending orders. Restart restores the original orders and gears.
 
@@ -39,7 +41,7 @@ python3 scripts/build_site.py
 python3 -m http.server 8080 --directory web/dist/release
 ```
 
-Open [localhost on port 8080](http://localhost:8080) or open `web/dist/release/index.html` directly. The build uses the public reports and 29 recordings in `web/reference.zip`. It recompiles the interactive engine, verifies the public data and generates the source download. Private runs and captured game maps are never build inputs.
+Open [localhost on port 8080](http://localhost:8080) or open `web/dist/release/index.html` directly. The build uses the public reports and 29 recordings in `web/reference.zip`. It recompiles the interactive engine, verifies the public data and generates the source download. Private runs and custom traces are never build inputs.
 
 Vercel serves only `web/dist/release`. The site address and share metadata live in `scripts/site_metadata.py`. Edit `web/public/mark.svg` and `web/brand.mjs` to change the icons and social card. The build renders PNG and ICO alternatives from SVG.
 
@@ -280,3 +282,9 @@ The link button copies the course and planners or the selected replay pair. Live
 To include the separate armor results, pass `--armor runs/armor-series` to the publisher. That directory must contain `comparison.json` for all five armor courses, all four planners, seeds 0, 9, 194, 683, 724, 8085, 98310 and 263455, and actor orders 0 and 1. Include all 20 seed-zero, order-zero recordings under `replays/<course>-<planner>.html`. The publisher checks each outcome against the report and builds offline comparisons only for matching initial scenes.
 
 Only use public development data here. Keep organizer reports and packs private until the competition closes.
+
+## License and data
+
+Traffic Challenge is distributed under the [MIT License](LICENSE). The simulator, planners, courses and scoring tools build from this repository and the dependencies pinned in the lockfiles. The public reference runs use synthetic courses. No external game installation, engine, maps or unit definitions are required.
+
+Third-party libraries, fonts and icons retain their own licenses. The site build collects the notices in `licenses.txt`. Imported traces and independently submitted solvers remain subject to their owners’ terms.

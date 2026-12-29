@@ -18,7 +18,8 @@ export function session(
     rate = 1,
     cursor: Point | null = null,
     preview: Float32Array | null = null,
-    pointer = false
+    pointer = false,
+    highlight: number | undefined
   let hoverFrame = 0,
     scrubFrame = 0,
     target = 0
@@ -27,7 +28,8 @@ export function session(
     frame = 0,
     previous = 0,
     accumulated = 0
-  const paint = () => views.forEach((view) => view.draw(tick, solo ? group : -1, cursor, preview))
+  const paint = () =>
+    views.forEach((view) => view.draw(tick, solo ? group : -1, cursor, preview, highlight))
   function loop(now: number) {
     // Cap catch-up work after scheduling delays, never change the physics step.
     if (previous)
@@ -69,10 +71,14 @@ export function session(
     cursor = null
     preview = null
     pointer = false
+    highlight = undefined
+    canvases[0].style.cursor = ""
   }
-  function aim(p: Point, mouse: boolean) {
+  function aim(p: Point, mouse: boolean, over?: number) {
     pointer = mouse
-    preview = world.aim(group, p.x, p.y)
+    highlight = over
+    canvases[0].style.cursor = over === undefined ? "" : "pointer"
+    preview = over === undefined ? world.aim(group, p.x, p.y) : null
     cursor = preview ? p : null
     paint()
   }
@@ -95,7 +101,6 @@ export function session(
     clearAim()
     const accepted = world.order(group, p.x, p.y)
     if (accepted) {
-      if (tick === end) paused = true
       world.advance(0)
       end = world.end
       onUpdate(tick, end)
@@ -104,6 +109,15 @@ export function session(
     } else aim(p, false)
     return accepted
   }
+  function seek(value: number) {
+    paused = true
+    resume()
+    clearAim()
+    accumulated = 0
+    target = Math.round(Math.max(0, Math.min(value, end)))
+    if (!scrubFrame) scrubFrame = requestAnimationFrame(scrub)
+    onUpdate(tick, end, target)
+  }
   return {
     reverse(id: number, enabled: boolean) {
       if (scrubFrame) return
@@ -111,14 +125,16 @@ export function session(
       end = world.end
       onUpdate(tick, end)
     },
-    seek(value: number) {
-      paused = true
-      resume()
-      clearAim()
-      accumulated = 0
-      target = Math.round(Math.max(0, Math.min(value, end)))
-      if (!scrubFrame) scrubFrame = requestAnimationFrame(scrub)
-      onUpdate(tick, end, target)
+    seek,
+    undo() {
+      if (!solo || scrubFrame) return
+      const at = world.undo()
+      if (at === undefined) return
+      tick = 0
+      end = world.end
+      views[0].resetTrails()
+      seek(at)
+      return world.edited
     },
     select(id: number) {
       group = id
@@ -134,15 +150,27 @@ export function session(
     speed(value: number) {
       rate = value
     },
-    click(x: number, y: number) {
-      return order(views[0].point(x, y))
+    pick(x: number, y: number, touch: boolean) {
+      const p = views[0].point(x, y)
+      return p && solo ? views[0].pick(p, touch) : undefined
     },
-    hover(x: number, y: number) {
-      if (!solo) return
+    click(x: number, y: number) {
+      const p = views[0].point(x, y)
+      if (p) return order(p)
+      clearAim()
+      paint()
+    },
+    hover(x: number, y: number, dragging: boolean) {
+      if (!solo || scrubFrame) return
       cancelAnimationFrame(hoverFrame)
       hoverFrame = requestAnimationFrame(() => {
         hoverFrame = 0
-        aim(views[0].point(x, y), true)
+        const p = views[0].point(x, y)
+        if (p) aim(p, true, dragging ? undefined : views[0].pick(p, false))
+        else {
+          clearAim()
+          paint()
+        }
       })
     },
     leave() {

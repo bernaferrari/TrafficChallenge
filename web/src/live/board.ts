@@ -1,7 +1,7 @@
 import type { Camera } from "./camera"
 import type { World } from "./engine"
 
-import { colors, sprites } from "./units"
+import { colors, sprites, pickSquad } from "./units"
 export type Point = { x: number; y: number }
 
 function landscape(w: World) {
@@ -66,12 +66,31 @@ export function board(canvas: HTMLCanvasElement, w: World, camera: Camera) {
   function point(clientX: number, clientY: number) {
     const { scale, left, top } = camera.transform(canvas.width, canvas.height)
     const rect = canvas.getBoundingClientRect()
-    return {
+    const p = {
       x: (((clientX - rect.left) * canvas.width) / rect.width - left) / scale,
       y: (((clientY - rect.top) * canvas.height) / rect.height - top) / scale,
     }
+    if (
+      clientX < rect.left ||
+      clientX >= rect.right ||
+      clientY < rect.top ||
+      clientY >= rect.bottom ||
+      !(p.x >= 0 && p.y >= 0 && p.x < w.width && p.y < w.height)
+    )
+      return null
+    return p
   }
-  function draw(tick: number, group: number, cursor: Point | null, preview: Float32Array | null) {
+  function pick(p: Point, touch: boolean) {
+    const { scale } = camera.transform(canvas.clientWidth, canvas.clientHeight)
+    return pickSquad(w.units, p.x, p.y, (touch ? 10 : 3) / scale)
+  }
+  function draw(
+    tick: number,
+    group: number,
+    cursor: Point | null,
+    preview: Float32Array | null,
+    highlight?: number,
+  ) {
     if (tick < last || tick - last > 12) {
       length = head = 0
       last = -1
@@ -90,9 +109,19 @@ export function board(canvas: HTMLCanvasElement, w: World, camera: Camera) {
     c.clearRect(0, 0, canvas.width, canvas.height)
     c.setTransform(scale, 0, 0, scale, left, top)
     c.drawImage(map, 0, 0, w.width, w.height)
+    const pixel = canvas.width / canvas.clientWidth / scale
+    const focus = highlight ?? group
+    let centerX = 0,
+      centerY = 0,
+      count = 0
     for (let i = 0; i < w.units.length; i++) {
       const a = w.units[i],
         color = colors[a.group]
+      if (a.group === group) {
+        centerX += a.x
+        centerY += a.y
+        count++
+      }
       if (a.status === 3) continue
       const selected = a.group === group
       c.strokeStyle = color
@@ -114,6 +143,17 @@ export function board(canvas: HTMLCanvasElement, w: World, camera: Camera) {
       c.stroke()
     }
     c.globalAlpha = 1
+    if (cursor && count && preview?.[0]) {
+      c.save()
+      c.strokeStyle = colors[group] + "ab"
+      c.setLineDash([4 * pixel, 5 * pixel])
+      c.lineWidth = 1.5 * pixel
+      c.beginPath()
+      c.moveTo(centerX / count, centerY / count)
+      c.lineTo(cursor.x, cursor.y)
+      c.stroke()
+      c.restore()
+    }
     for (let i = 0; i < w.units.length; i++) {
       const a = w.units[i],
         icon = icons[i],
@@ -122,6 +162,22 @@ export function board(canvas: HTMLCanvasElement, w: World, camera: Camera) {
       c.translate(a.x, a.y)
       c.rotate(a.angle)
       const color = colors[a.group]
+      if (a.group === focus && w.groups.length > 1) {
+        const b = a.halfWidth
+        const margin = Math.max(1.5, pixel)
+        c.strokeStyle = highlight !== undefined ? "#ffffff" : color
+        c.lineWidth = Math.max(1.2 * pixel, 1)
+        c.beginPath()
+        for (const sx of [-1, 1])
+          for (const sy of [-1, 1]) {
+            const x = sx * (l + margin),
+              y = sy * (b + margin)
+            c.moveTo(x - sx * l * 0.33, y)
+            c.lineTo(x, y)
+            c.lineTo(x, y - sy * b * 0.52)
+          }
+        c.stroke()
+      }
       if (a.status === 3) c.globalAlpha = 0.6
       if (a.status === 2) {
         c.strokeStyle = "#ff485c"
@@ -135,6 +191,18 @@ export function board(canvas: HTMLCanvasElement, w: World, camera: Camera) {
         c.beginPath()
         c.arc(0, 0, l, 0, Math.PI * 2)
         c.fill()
+      } else if (a.halfWidth < 5 * pixel) {
+        // Track and turret detail aliases at phone scale. Keep the real hull
+        // size and a high-contrast nose so heading stays readable.
+        const b = a.halfWidth
+        c.fillStyle = "#09121a"
+        c.fillRect(-l, -b, 2 * l, 2 * b)
+        c.fillStyle = color
+        c.fillRect(-l + pixel * 0.4, -b + pixel * 0.55, 2 * l - pixel * 0.8, 2 * b - pixel * 1.1)
+        c.fillStyle = "#102536"
+        c.fillRect(-l * 0.5, -b * 0.5, l * 0.7, b)
+        c.fillStyle = "#fff1cb"
+        c.fillRect(l * 0.4, -pixel * 0.6, l * 0.6, pixel * 1.2)
       } else {
         c.drawImage(icon.canvas, -icon.width / 2, -icon.height / 2, icon.width, icon.height)
       }
@@ -143,7 +211,7 @@ export function board(canvas: HTMLCanvasElement, w: World, camera: Camera) {
     if (cursor && preview) {
       const color = colors[group]
       const valid = !!preview[0]
-      c.lineWidth = 1.8
+      c.lineWidth = Math.max(1.8, pixel * 1.2)
       for (let i = 1; i < preview.length; i += 3) {
         const px = preview[i],
           py = preview[i + 1],
@@ -164,21 +232,35 @@ export function board(canvas: HTMLCanvasElement, w: World, camera: Camera) {
           c.stroke()
         }
       }
-      const { x, y } = cursor
+      c.save()
+      c.translate(cursor.x, cursor.y)
+      c.scale(pixel, pixel)
       c.strokeStyle = valid ? "#ffffff" : "#ff6573"
       c.lineWidth = 2
       c.beginPath()
-      c.arc(x, y, 14, 0, Math.PI * 2)
-      c.moveTo(x - 22, y)
-      c.lineTo(x + 22, y)
-      c.moveTo(x, y - 22)
-      c.lineTo(x, y + 22)
+      c.arc(0, 0, 10, 0, Math.PI * 2)
+      for (let i = 0; i < 4; i++) {
+        c.moveTo(6, 0)
+        c.lineTo(15, 0)
+        c.rotate(Math.PI / 2)
+      }
       c.stroke()
+      c.restore()
     }
   }
   function pan(dx: number, dy: number) {
     const { scale } = camera.transform(canvas.clientWidth, canvas.clientHeight)
     if (scale) camera.pan(dx / scale, dy / scale)
   }
-  return { resize, point, draw, pan }
+  return {
+    resize,
+    point,
+    draw,
+    pan,
+    pick,
+    resetTrails() {
+      last = -1
+      length = head = 0
+    },
+  }
 }

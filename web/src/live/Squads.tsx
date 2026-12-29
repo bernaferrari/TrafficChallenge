@@ -2,16 +2,8 @@ import { Button } from "@/components/ui/button"
 import { ChevronsLeft } from "lucide-react"
 import type { CSSProperties } from "react"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { colors } from "./units"
+import { colors, kinds } from "./units"
 import type { World } from "./engine"
-
-const kinds = {
-  medium: "medium tanks",
-  car: "cars",
-  infantry: "infantry",
-  light: "light tanks",
-  heavy: "heavy tanks",
-}
 
 export function Squads({
   groups,

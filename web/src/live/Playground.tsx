@@ -139,7 +139,7 @@ export function Playground() {
         course={course}
         planner={planner}
         rival={rival}
-        markEdited={() => mark(true)}
+        markEdited={mark}
         preferences={preferences}
         update={update}
         restart={() => {

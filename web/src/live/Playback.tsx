@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 
 export type Stats = {
   target?: number
+  canUndo: boolean
   reversed: number
   tick: number
   end: number

@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react"
 import { colors } from "./units"
-import { Minus, Plus, Scan, Flag, ArrowRight, MousePointer2, Move, LockKeyhole } from "lucide-react"
+import { Flag, ArrowRight, CircleDot, CircleAlert, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Tooltip } from "@/components/ui/tooltip"
+import { MapToolbar } from "./MapToolbar"
 import { cn } from "@/lib/utils"
 import { courses } from "./courses"
 import { policies } from "./Selectors"
@@ -16,7 +16,7 @@ type Props = {
   planner: number
   rival: number | null
   expanded: boolean
-  markEdited: () => void
+  markEdited: (edited: boolean) => void
   restart: () => void
   next: () => void
   preferences: Preferences
@@ -64,19 +64,27 @@ export function Match({
     setPlaying(!playing)
     update({ ...preferences, playing: !playing })
   }
+  function select(id: number) {
+    if (!groups.some((g) => g.id === id)) return
+    setGroup(id)
+    game.current?.select(id)
+    setNotice("")
+  }
+  function undo() {
+    const edited = game.current?.undo()
+    if (edited === undefined) return
+    markEdited(edited)
+    setPlaying(false)
+    update({ ...preferences, playing: false })
+    setNotice("Command undone · Paused before the change")
+  }
   function feedback(ok: boolean | undefined) {
     if (ok === undefined) return
-    if (ok) markEdited()
-    if (ok && finished) {
-      setPlaying(false)
-      update({ ...preferences, playing: false })
-    }
+    if (ok) markEdited(true)
     setNotice(
       ok
-        ? "Orders sent to squad " +
-            (group + 1) +
-            (playing && !finished ? "." : " · Press Play to move.")
-        : "The squad needs more room. Choose open ground.",
+        ? "Squad " + (group + 1) + (playing ? " · Order sent" : " · Press Play to move")
+        : "Squad " + (group + 1) + " needs more room. Try open ground.",
     )
   }
   function magnify(value: number) {
@@ -119,65 +127,15 @@ export function Match({
       )}
     >
       <div className="flex min-w-0 flex-col">
-        <div className="flex items-center justify-between gap-1 border-b pr-1 pl-3">
-          <span className="inline-flex items-center gap-2 text-xs text-[#c8d1dd] sm:text-sm">
-            {zoom > 1 ? (
-              <>
-                <Move className="size-4" />
-                Drag to pan
-              </>
-            ) : paired ? (
-              <>
-                <LockKeyhole className="text-muted-foreground size-4" />
-                Original orders
-              </>
-            ) : (
-              <>
-                <MousePointer2 className="size-4" style={{ color: colors[group] }} />
-                <span>
-                  <span className="max-[390px]:hidden">Choose a target for </span>
-                  <span className="min-[391px]:hidden">Move </span>squad {group + 1}
-                </span>
-              </>
-            )}
-          </span>
-          <div className="text-muted-foreground flex items-center">
-            <Tooltip content="Zoom out">
-              <Button
-                disabled={!stats || zoom === 1}
-                size="icon-lg"
-                variant="ghost"
-                aria-label="Zoom out"
-                onClick={() => magnify(zoom / 2)}
-              >
-                <Minus />
-              </Button>
-            </Tooltip>
-            <Tooltip content="Fit map">
-              <Button
-                disabled={!stats}
-                className="px-2 font-mono text-xs text-[#c4cdda]"
-                variant="ghost"
-                aria-label="Fit map"
-                onClick={() => magnify(1)}
-              >
-                <Scan />
-                {zoom}×
-              </Button>
-            </Tooltip>
-            <Tooltip content="Zoom in">
-              <Button
-                disabled={!stats || zoom === 4}
-                size="icon-lg"
-                variant="ghost"
-                aria-label="Zoom in"
-                onClick={() => magnify(zoom * 2)}
-              >
-                <Plus />
-              </Button>
-            </Tooltip>
-          </div>
-        </div>
+        <MapToolbar
+          stats={stats}
+          paired={paired}
+          squad={groups.find((g) => g.id === group)}
+          zoom={zoom}
+          magnify={magnify}
+          undo={undo}
+          notice={notice}
+        />
         <div
           ref={maps}
           aria-busy={stats?.target !== undefined}
@@ -215,7 +173,10 @@ export function Match({
                   zoom={zoom}
                   setZoom={magnify}
                   toggle={toggle}
-                  hover={(x, y) => game.current?.hover(x, y)}
+                  hover={(x, y, dragging) => game.current?.hover(x, y, dragging)}
+                  pick={(x, y, touch) => game.current?.pick(x, y, touch)}
+                  select={select}
+                  undo={undo}
                   leave={() => game.current?.leave()}
                   order={(x, y) => feedback(game.current?.click(x, y))}
                   confirm={() => feedback(game.current?.confirm())}
@@ -225,16 +186,6 @@ export function Match({
               </div>
             )
           })}
-          <div
-            role="status"
-            className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-center"
-          >
-            {notice && (
-              <span className="rounded-lg border border-white/15 bg-[#0a1018]/95 px-3 py-2 text-center text-xs shadow-md sm:text-sm">
-                {notice}
-              </span>
-            )}
-          </div>
           {!stats && (
             <div className="text-muted-foreground absolute inset-0 grid place-items-center p-4 text-center text-sm">
               {failed
@@ -291,24 +242,41 @@ export function Match({
             arrivals={stats?.arrivals}
             reversed={stats?.reversed ?? 0}
             reverse={(id, enabled) => {
-              markEdited()
+              markEdited(true)
               game.current?.reverse(id, enabled)
             }}
             finished={finished || stats?.target !== undefined}
-            choose={(id) => {
-              setGroup(id)
-              game.current?.select(id)
-              setNotice("")
-            }}
+            choose={select}
           />
           <div id="order-help" className="space-y-2 text-[13px] leading-relaxed text-[#bbc3ce]">
-            <p>
-              Rings mark destinations. A red × means the squad won’t fit. Red circles flag stuck
-              units.
-            </p>
-            <p className="text-muted-foreground hidden items-center gap-1.5 text-xs lg:flex">
-              <kbd>← ↑ ↓ →</kbd> Aim <kbd className="ml-2">Enter</kbd> Move
-            </p>
+            <p>Drag from a unit to preview its squad’s formation. Release to send it.</p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              <span className="inline-flex items-center gap-1">
+                <CircleDot className="size-3.5" style={{ color: colors[group] }} /> Target
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <X className="size-3.5 text-[#ff818a]" /> Blocked
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <CircleAlert className="size-3.5 text-[#ff818a]" /> Stuck
+              </span>
+            </div>
+            <div className="text-muted-foreground hidden grid-cols-2 gap-y-1.5 pt-1 text-xs lg:grid">
+              {groups.length > 1 && (
+                <span>
+                  <kbd>1–{groups.length}</kbd> Select
+                </span>
+              )}
+              <span>
+                <kbd>←↑↓→</kbd> Aim
+              </span>
+              <span>
+                <kbd>Enter</kbd> Move
+              </span>
+              <span>
+                <kbd>Z</kbd> Undo
+              </span>
+            </div>
           </div>
           <div className="text-muted-foreground mt-auto border-t pt-3 text-[13px] leading-relaxed">
             <div className="text-foreground mb-1 flex items-center gap-2 font-semibold">

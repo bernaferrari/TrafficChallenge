@@ -8,7 +8,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ("Cargo.toml", "Cargo.lock", "src")
-EXTRAS = ("tests", "README.md", "AGENTS.md", ".gitignore", "scripts", "PROTOCOL.md",
+EXTRAS = ("LICENSE", "tests", "README.md", "AGENTS.md", ".gitignore", "scripts", "PROTOCOL.md",
           "CONTROL.md", "LOGISTICS.md", "PERFORMANCE.md", "isolation")
 
 
@@ -137,6 +137,8 @@ Use the default solver features. Submit only your named Wasm module.
 The organizer withholds the alternative planners and release packaging.
 The additional workload descriptions in the protocol explain the interface.
 Commands for withheld courses run only in the organizer checkout.
+
+Traffic Challenge is distributed under the [MIT License](LICENSE).
 """)
 
 
@@ -161,7 +163,7 @@ def split(paths, *, blind=False):
         if blind:
             make_blind(snapshot)
         else:
-            for extra in ("PILOT.md", "BATTLEFIELD.md", "TRACES.md", "web", "vercel.json"):
+            for extra in ("PILOT.md", "BATTLEFIELD.md", "TRACES.md", "detour.json", "web", "vercel.json"):
                 if (ROOT / extra).exists():
                     copy_source(ROOT / extra, snapshot / extra)
         for path in paths:

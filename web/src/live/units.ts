@@ -5,6 +5,14 @@ import type { World } from "./engine"
 type Unit = World["units"][number]
 export const colors = ["#ff834c", "#64b7ff", "#66e3bc", "#cca1ff"]
 
+export const kinds = {
+  medium: "medium tanks",
+  car: "cars",
+  infantry: "infantry",
+  light: "light tanks",
+  heavy: "heavy tanks",
+}
+
 function makeSprite(unit: Unit) {
   const { halfLength: l, halfWidth: b, kind } = unit
   const color = colors[unit.group]
@@ -56,4 +64,28 @@ export function sprites(units: Unit[]) {
     cache.set(id, sprite)
     return sprite
   })
+}
+
+// Distance to the rotated hull, in world coordinates. A generous touch hit
+// area must never steal a tap from a closer unit in another squad.
+export function pickSquad(units: Unit[], x: number, y: number, padding: number) {
+  let best = padding * padding
+  let group: number | undefined
+  for (const a of units) {
+    const dx = x - a.x,
+      dy = y - a.y
+    const radius = a.halfLength + a.halfWidth + padding
+    if (Math.abs(dx) > radius || Math.abs(dy) > radius) continue
+    const cos = Math.cos(a.angle),
+      sin = Math.sin(a.angle)
+    const along = Math.max(0, Math.abs(dx * cos + dy * sin) - a.halfLength)
+    const across = Math.max(0, Math.abs(dy * cos - dx * sin) - a.halfWidth)
+    const distance = along * along + across * across
+    if (distance <= best) {
+      group = a.group
+      if (distance === 0) break
+      best = distance
+    }
+  }
+  return group
 }

@@ -71,14 +71,14 @@ def check_public(data, name):
 def source_files():
     """Public sources only. Never include arbitrary manifests, runs or build folders."""
     files = {
-        "Cargo.toml", "Cargo.lock", "AGENTS.md", "README.md", "PROTOCOL.md", "PILOT.md",
+        "LICENSE", "detour.json", "Cargo.toml", "Cargo.lock", "AGENTS.md", "README.md", "PROTOCOL.md", "PILOT.md",
         "CONTROL.md", "BATTLEFIELD.md", "PERFORMANCE.md", "TRACES.md", "LOGISTICS.md",
         ".gitignore", "web/package.json", "web/package-lock.json", "web/tsconfig.json",
-        "web/components.json", "web/.prettierrc", "web/build.mjs", "web/NOTICE.txt",
+        "web/components.json", "web/.prettierrc", "web/build.mjs", "web/notices.mjs", "web/NOTICE.txt",
         "web/public/mark.svg", "web/public/intersection.webp", "web/brand.mjs",
         "web/vercel-build.sh", "web/reference.zip", "vercel.json",
     }
-    for pattern in ("LICENSE", "LICENSE.md", "src/**/*.rs", "src/player.html", "src/replay/*.css",
+    for pattern in ("src/**/*.rs", "src/player.html", "src/replay/*.css",
                     "src/replay/*.js", "tests/**/*.rs", "scripts/*.py", "scripts/*.css",
                     "isolation/Dockerfile*", "isolation/*.md", "isolation/*.sh", "isolation/*.py",
                     "web/src/**/*.ts", "web/src/**/*.tsx", "web/src/**/*.css"):

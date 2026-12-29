@@ -126,7 +126,7 @@ export function App({ release }: { release: Release }) {
             <Brand />
             <div className="text-muted-foreground flex gap-5 text-sm [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
               <a className="hover:text-white" href="./licenses.txt">
-                Licenses
+                MIT & third-party licenses
               </a>
               <a className="hover:text-white" href="#overview">
                 Back to top ↑

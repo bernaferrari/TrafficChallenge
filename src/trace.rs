@@ -64,7 +64,7 @@ impl Capture {
             return Err("unsupported trace header or dimensions".into());
         }
         let mut scene = Scene {
-            name: "game-trace",
+            name: "custom-trace",
             grid: Grid::new(self.width, self.height, self.cell),
             rules: Default::default(),
             redirect: None,
