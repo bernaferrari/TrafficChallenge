@@ -222,7 +222,7 @@ Run `python3 scripts/bench.py judge runs/starter.wasm runs/hybrid.wasm --suite t
 
 | Course | Controlled movers | Decision |
 |---|---:|---|
-| screen | 24 | Track moving formation posts as the anchor changes direction and 16 neutral cars cross |
+| screen | 24 | Track moving posts through 16 crossing cars, split around a roadblock, then regroup |
 | waypoints | 24 | Reach two successive orders on opposite sides of a switchback road |
 | scatter | 64 | Disperse into four groups, then regroup through two breaks in cover |
 | peel | 24 | Redirect only the two outer squads to the flanks while the middle squad keeps going |

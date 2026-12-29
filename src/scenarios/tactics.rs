@@ -29,48 +29,49 @@ pub(super) fn build_tactics(name: &str, layout: &mut Layout) -> Option<Scene> {
     })
 }
 
-// A moving formation anchor changes bearing several times. The switchbacks
-// have different lengths, so carrying on at the old heading loses the screen.
+// Track a shared anchor through cross traffic, then widen the screen around
+// a roadblock. Both wings have to close ranks again on the far side.
 fn screen(layout: &mut Layout) -> Scene {
-    let mut s = course("screen", 128, 94, 50);
+    let mut s = course("screen", 128, 94, 45);
     let start = vec2(140., 450.);
     let end = vec2(1110., 455.);
     let turn = 200. + layout.pick(8) as f32 * 10.;
+    let crossing = 465. + 10. * layout.pick(8) as f32;
+    // The half-width of the screen changes with the depth of the obstacle.
+    // Leave room for the entire 4-by-3 formation, including its turning hulls.
+    let depth = 10 + layout.pick(4);
+    for x in 78..91 {
+        for y in 54 - depth..55 + depth {
+            s.grid.block(x, y);
+        }
+    }
+    let spread = 90. + 10. * depth as f32;
     let path = [
-        (0, start),
-        (11, vec2(430., turn)),
-        (22, vec2(625., 545.)),
-        (31, vec2(835., 790. - turn)),
-        (42, end),
+        (0, start, 95.),
+        (11, vec2(430., turn), 95.),
+        (22, vec2(625., 545.), 95.),
+        (27, vec2(730., 545.), spread),
+        (34, vec2(970., 545.), spread),
+        (41, end, 95.),
     ];
-    for (group, kind, n, spacing, dy) in
-        [(0, Kind::Car, 12, 35., -95.), (1, Kind::Tank, 12, 41., 95.)]
-    {
-        let offset = vec2(0., dy);
-        deploy(
-            &mut s,
-            kind,
-            n,
-            4,
-            spacing,
-            start + offset,
-            Some(end + offset),
-        );
-        for &[(t0, a), (t1, b)] in path.array_windows() {
-            leg(&mut s, group, t0..t1, a - end, b - end);
+    for (group, kind, spacing, side) in [(0, Kind::Car, 35., -1.), (1, Kind::Tank, 41., 1.)] {
+        let wing = |(_, anchor, radius)| anchor + vec2(0., side * radius);
+        let goal = wing(path[path.len() - 1]);
+        deploy(&mut s, kind, 12, 4, spacing, wing(path[0]), Some(goal));
+        for &[a, b] in path.array_windows() {
+            leg(&mut s, group, a.0..b.0, wing(a) - goal, wing(b) - goal);
         }
     }
     // A convoy crosses the moving screen at the first change of bearing.
     // Its actual velocity and contacts remain visible, its orders are independent.
-    let x = 465. + 10. * layout.pick(8) as f32;
     deploy(
         &mut s,
         Kind::Car,
         16,
         2,
         36.,
-        vec2(x, 760.),
-        Some(vec2(x, 175.)),
+        vec2(crossing, 760.),
+        Some(vec2(crossing, 175.)),
     );
     s.rules.independent = Some(2);
     s
@@ -155,6 +156,60 @@ fn hull_down(layout: &mut Layout) -> Scene {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn screen_splits_to_clear_the_roadblock_then_closes_ranks() {
+        for seed in 0..64 {
+            let s = build_ordered("screen", seed, 37).unwrap();
+            let wing = |group| s.rules.orders.iter().filter(move |l| l.group == group);
+
+            // Continuing together instead of splitting would send both wings
+            // through the roadblock, even on reflected or transposed maps.
+            let tick = 30 * HZ;
+            let at = |g| {
+                wing(g)
+                    .find(|l| (l.start..l.end).contains(&tick))
+                    .unwrap()
+                    .offset(tick)
+            };
+            let shared = (at(0) + at(1)) * 0.5;
+            for group in [0, 1] {
+                let members = || s.agents.iter().filter(|a| a.group == group);
+                let blocked = |a: &Agent, offset, heading| {
+                    let pose = Agent {
+                        pos: a.goal.unwrap() + offset,
+                        heading,
+                        ..*a
+                    };
+                    crate::physics::hits_wall(&s.grid, &pose)
+                };
+                assert!(members().any(|a| blocked(a, shared, a.heading)));
+
+                let legs: Vec<_> = wing(group).collect();
+                assert_eq!(legs[0].start, 0);
+                for &[a, b] in legs.array_windows() {
+                    assert_eq!((a.end, a.to), (b.start, b.from));
+                }
+                let last = legs.last().unwrap();
+                assert_eq!(last.to, Vec2::ZERO);
+                assert!((1..=4 * HZ).contains(&(s.ticks - last.end)));
+
+                // Check inside corners throughout each leg, not just endpoints.
+                for leg in legs {
+                    let delta = leg.to - leg.from;
+                    let speed = delta.length() * HZ as f32 / (leg.end - leg.start) as f32;
+                    let heading = delta.to_angle();
+                    for a in members() {
+                        assert!(speed <= s.grid.speed(a.kind));
+                        for t in leg.start..leg.end {
+                            assert!(!blocked(a, leg.offset(t), heading), "seed {seed}, tick {t}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn intermediate_posts_fit_and_orders_never_compete_for_a_group() {
         for &name in NAMES {
