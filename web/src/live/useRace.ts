@@ -3,7 +3,7 @@ import type { World } from "./engine"
 import type { Preferences, Stats } from "./Playback"
 import { session } from "./session"
 
-function snapshot(world: World, tick: number, end: number): Stats {
+function snapshot(world: World, tick: number, end: number, fps?: number): Stats {
   let settled = 0,
     stuck = 0
   const waiting = new Set<number>()
@@ -18,6 +18,7 @@ function snapshot(world: World, tick: number, end: number): Stats {
   }
   return {
     tick,
+    fps,
     end,
     reversed: world.reversed,
     canUndo: world.canUndo,
@@ -59,10 +60,10 @@ export function useRace(
           worlds.push(world)
         }
         setGroups(worlds[0].groups)
-        game.current = session(maps.current!, worlds, (tick, end, target) =>
+        game.current = session(maps.current!, worlds, (tick, end, target, fps) =>
           setResults(
             target === undefined
-              ? worlds.map((w) => snapshot(w, tick, end))
+              ? worlds.map((w) => snapshot(w, tick, end, fps))
               : (previous) => previous.map((stats) => ({ ...stats, target })),
           ),
         )

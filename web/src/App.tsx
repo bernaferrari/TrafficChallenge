@@ -1,7 +1,8 @@
 import { TooltipProvider } from "./components/ui/tooltip"
-import { Download, Play, Timer, Route, Box, Activity } from "lucide-react"
+import { Download, Play, Timer, Route, Box, Gamepad2 } from "lucide-react"
 import type { Release } from "./model"
 import { Brand, Header } from "./components/Header"
+import { courses } from "./live/courses"
 import { Playground } from "./live/Playground"
 import { trialResults } from "./leaderboard/trials"
 import { Leaderboard } from "./components/Leaderboard"
@@ -14,8 +15,8 @@ function Metrics({ release }: { release: Release }) {
   const stats = [
     { icon: Route, value: release.suites.reference.courses, label: "Standard courses" },
     { icon: Box, value: population.toLocaleString("en-US"), label: "Units at scale" },
-    { icon: Activity, value: "30", unit: "Hz", label: "Simulation rate" },
-    { icon: Timer, value: "33.33", unit: "ms", label: "Tick budget" },
+    { icon: Gamepad2, value: courses.length, label: "Live courses" },
+    { icon: Timer, value: "33.33", unit: "ms", label: "Judge tick budget" },
   ]
   return (
     <section aria-label="Benchmark specifications" className="border-y bg-[#111419]">

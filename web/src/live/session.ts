@@ -1,3 +1,4 @@
+import { DisplayClock, motion } from "./motion"
 import { Camera } from "./camera"
 import { board, type Point } from "./board"
 import type { World } from "./engine"
@@ -5,12 +6,13 @@ import type { World } from "./engine"
 export function session(
   container: HTMLElement,
   worlds: World[],
-  onUpdate: (tick: number, end: number, target?: number) => void,
+  onUpdate: (tick: number, end: number, target?: number, fps?: number) => void,
 ) {
   const [world] = worlds
   const camera = new Camera(world.width, world.height)
   const canvases = container.querySelectorAll("canvas")
   const views = worlds.map((w, i) => board(canvases[i], w, camera))
+  const runners = worlds.map(motion)
   const solo = views.length === 1
   let tick = 0,
     end = world.duration,
@@ -25,32 +27,39 @@ export function session(
     target = 0
   let paused = true,
     visible = false,
-    frame = 0,
-    previous = 0,
-    accumulated = 0
-  const paint = () =>
-    views.forEach((view) => view.draw(tick, solo ? group : -1, cursor, preview, highlight))
+    frame = 0
+  const clock = new DisplayClock()
+  function paint() {
+    // Pointer and camera events can arrive several times per refresh.
+    if (frame) return
+    views.forEach((view, i) =>
+      view.draw(
+        tick,
+        runners[i].sample(clock.fraction),
+        solo ? group : -1,
+        cursor,
+        preview,
+        highlight,
+      ),
+    )
+  }
+
   function loop(now: number) {
-    // Cap catch-up work after scheduling delays, never change the physics step.
-    if (previous)
-      accumulated = Math.min(
-        8,
-        accumulated + (Math.min(100, now - previous) * rate * world.hz) / 1000,
-      )
-    previous = now
-    const steps = Math.min(8, end - tick, Math.floor(accumulated))
-    if (steps > 0) {
-      accumulated -= steps
-      const last = tick
-      for (const runner of worlds) tick = runner.advance(steps)
-      paint()
-      if (tick === end || Math.floor(last / 6) !== Math.floor(tick / 6)) onUpdate(tick, end)
+    frame = 0
+    const last = tick
+    const steps = clock.frame(now, rate * world.hz, end - tick)
+    if (steps) {
+      for (const runner of runners) tick = runner.advance(steps)
     }
+    paint()
+    if (tick === end || Math.floor(last / 6) !== Math.floor(tick / 6))
+      onUpdate(tick, end, undefined, clock.fps)
     frame = tick < end ? requestAnimationFrame(loop) : 0
   }
   function resume() {
     cancelAnimationFrame(frame)
-    previous = 0
+    frame = 0
+    clock.restart(paused)
     if (!paused && visible && !document.hidden && tick < end) frame = requestAnimationFrame(loop)
   }
   const observer = new IntersectionObserver(([entry]) => {
@@ -103,8 +112,8 @@ export function session(
     if (accepted) {
       world.advance(0)
       end = world.end
-      onUpdate(tick, end)
-      resume()
+      onUpdate(tick, end, undefined, clock.fps)
+      if (!frame) resume()
       paint()
     } else aim(p, false)
     return accepted
@@ -113,7 +122,6 @@ export function session(
     paused = true
     resume()
     clearAim()
-    accumulated = 0
     target = Math.round(Math.max(0, Math.min(value, end)))
     if (!scrubFrame) scrubFrame = requestAnimationFrame(scrub)
     onUpdate(tick, end, target)
@@ -123,7 +131,7 @@ export function session(
       if (scrubFrame) return
       world.reverse(id, enabled)
       end = world.end
-      onUpdate(tick, end)
+      onUpdate(tick, end, undefined, clock.fps)
     },
     seek,
     undo() {
@@ -145,6 +153,7 @@ export function session(
       if (scrubFrame) return
       paused = !value
       resume()
+      if (paused) paint()
       onUpdate(tick, end)
     },
     speed(value: number) {

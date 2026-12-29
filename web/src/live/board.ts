@@ -53,6 +53,7 @@ export function board(canvas: HTMLCanvasElement, w: World, camera: Camera) {
   const c = canvas.getContext("2d")!
   const map = landscape(w)
   const icons = sprites(w.units)
+  let visible = w.units
   const traces = w.units.map(() => new Float32Array(40))
   let head = 0,
     length = 0,
@@ -82,15 +83,17 @@ export function board(canvas: HTMLCanvasElement, w: World, camera: Camera) {
   }
   function pick(p: Point, touch: boolean) {
     const { scale } = camera.transform(canvas.clientWidth, canvas.clientHeight)
-    return pickSquad(w.units, p.x, p.y, (touch ? 10 : 3) / scale)
+    return pickSquad(visible, p.x, p.y, (touch ? 10 : 3) / scale)
   }
   function draw(
     tick: number,
+    poses: World["units"],
     group: number,
     cursor: Point | null,
     preview: Float32Array | null,
     highlight?: number,
   ) {
+    visible = poses
     if (tick < last || tick - last > 12) {
       length = head = 0
       last = -1
@@ -115,7 +118,7 @@ export function board(canvas: HTMLCanvasElement, w: World, camera: Camera) {
       centerY = 0,
       count = 0
     for (let i = 0; i < w.units.length; i++) {
-      const a = w.units[i],
+      const a = visible[i],
         color = colors[a.group]
       if (a.group === group) {
         centerX += a.x
@@ -154,7 +157,7 @@ export function board(canvas: HTMLCanvasElement, w: World, camera: Camera) {
       c.restore()
     }
     for (let i = 0; i < w.units.length; i++) {
-      const a = w.units[i],
+      const a = visible[i],
         icon = icons[i],
         l = a.halfLength
       c.save()

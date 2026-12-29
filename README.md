@@ -14,7 +14,9 @@ Version **0.5** runs offline after setup. It needs no game, assets, GPU, account
 
 ## Play in the browser
 
-Open [the playground](https://traffic-challenge.vercel.app/#playground) or open the offline site’s `index.html` and choose **Try live demo**. Playground runs the benchmark's Rust movement code, four built-in planners and per-unit arrival and stall checks in WebAssembly at 30 Hz. Canvas 2D shows the latest positions, trails and orders. The site includes the module and runs offline.
+Open [the playground](https://traffic-challenge.vercel.app/#playground) or open the offline site’s `index.html` and choose **Try live demo**. The playground and replays draw at the browser’s refresh rate, including 60, 90 and 120 Hz when available. The FPS counter measures frames drawn during play. Power saving, browser limits and device load can lower that rate.
+
+The playground runs the same Rust physics, four planners and arrival and stall checks in WebAssembly as the benchmark. Physics stays at a fixed 30 ticks per second on every device. Canvas interpolates position and heading between ticks. Pausing or seeking in the playground shows the exact simulated state. The site includes the module and runs offline.
 
 Start with **Mixed armor**. Six light tanks (22×14, 68 units/s) catch a column of four heavy tanks (44×28, 30 units/s) while six medium tanks (32×20, 48 units/s) approach from the other side. The upper gap is 20 units wide. Heavy tanks need the 90-unit lower road. Compare Starter and Direct to see how they handle the two crossings. These are synthetic profiles with different acceleration and turn limits. All three use the same tracked movement, reversing and hull collision rules.
 

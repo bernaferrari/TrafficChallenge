@@ -12,6 +12,7 @@ export type Stats = {
   reversed: number
   tick: number
   end: number
+  fps?: number
   hz: number
   settled: number
   settledAt: number
@@ -115,6 +116,12 @@ export function Playback({
             </Button>
           </Tooltip>
         )}
+        <span
+          className="text-muted-foreground min-w-[7ch] text-center font-mono text-[11px] max-[365px]:hidden"
+          title="Frames drawn per second"
+        >
+          {playing && !finished && stats?.fps ? stats.fps + " fps" : ""}
+        </span>
         <SpeedSelect value={speed} disabled={!stats} onChange={changeSpeed} />
         {!paired && (
           <div className="flex items-center gap-4 font-mono text-xs max-sm:w-full max-sm:justify-between max-sm:border-t max-sm:px-1 max-sm:pt-2 sm:ml-auto lg:gap-3 xl:text-sm">

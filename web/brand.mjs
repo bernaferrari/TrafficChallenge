@@ -78,7 +78,7 @@ const card = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" 
   ${lettering(face, "TRAFFIC", 143, 68, 277, "#f9fafb", -2)}
   ${lettering(face, "CHALLENGE", 143, 68, 407, orange, -2)}
   <path d="M77 471H576" stroke="#3a444e" stroke-width="2"/>
-  ${lettering(mono, "30 Hz   /   100,000 units   /   Wasm", 22, 76, 533, "#d5dde8")}
+  ${lettering(mono, "Live demo   /   100,000 units   /   Wasm", 22, 76, 533, "#d5dde8")}
 </svg>`
 const icon = (
   maskable = false,

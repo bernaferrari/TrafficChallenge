@@ -7,7 +7,7 @@ ORIGIN = "https://traffic-challenge.vercel.app"
 REPOSITORY = "https://github.com/bernaferrari/TrafficChallenge"
 NAME = "Traffic Challenge"
 SUMMARY = ("Build a real-time strategy pathfinder in Rust or WebAssembly. Race planners, "
-           "inspect traffic replays and test up to 100,000 units at 30 Hz.")
+           "inspect traffic replays and test up to 100,000 units.")
 ALT = "Traffic Challenge. Orange and blue tanks navigate opposite lanes through a narrow crossing."
 
 

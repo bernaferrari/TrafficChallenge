@@ -173,10 +173,38 @@ function drawObjectives(ctx, tick, unit) {
   ctx.restore();
 }
 
-function drawMap(pane) {
+// Recorded poses use tenths of a world unit and milliradians. Retain
+// exact samples for analytics, seeking, trails and stepping through events.
+function displayPoses(pane, members) {
+  const {tick,poses}=pane.frames[frame], next=pane.frames[frame+1];
+  if (!next || clock<=tick) return poses;
+  const span=next.tick-tick, alpha=(clock-tick)/span;
+  const out=pane.buffer??=new Float64Array(poses.length);
+  const target=next.poses;
+  const turn=2000*Math.PI;
+  for (const id of members) {
+    const k=3*id;
+    let mix=0;
+    // Never join a spawn, removal or transport jump across the map.
+    if (present(poses,id) && present(target,id)) {
+      const reach=10*(actors[id][3]*span/hz+grid.cell);
+      const dx=target[k]-poses[k], dy=target[k+1]-poses[k+1];
+      if (dx*dx+dy*dy<=reach*reach) mix=alpha;
+    }
+    out[k]=poses[k]+(target[k]-poses[k])*mix;
+    out[k+1]=poses[k+1]+(target[k+1]-poses[k+1])*mix;
+    const delta=target[k+2]-poses[k+2];
+    out[k+2]=poses[k+2]+(delta-Math.round(delta/turn)*turn)*mix;
+  }
+  return out;
+}
+
+function drawMap(pane, betweenSamples=false) {
   const {canvas}=pane;
-  const {tick,poses}=pane.frames[frame];
-  syncState(pane,tick);
+  const {tick}=pane.frames[frame];
+  const members=visible();
+  const poses=pane.display=displayPoses(pane,members);
+  if (!betweenSamples) syncState(pane,tick);
   const ctx=setup(canvas);
   const view=transform(canvas);
   const unit=1/view.scale;
@@ -186,7 +214,6 @@ function drawMap(pane) {
   ctx.drawImage(pane.terrain,0,0,width,height);
   if (pane.heat) ctx.drawImage(pane.heat,0,0,width,height);
   drawObjectives(ctx,tick,unit);
-  const members=visible();
   const tails=el("trails").checked && frame>0;
   const posts=el("posts").checked;
   ctx.lineWidth=unit;
@@ -252,6 +279,7 @@ function drawMap(pane) {
     ctx.stroke();
     if (goal) ctx.strokeRect(goal[0]-5,goal[1]-5,10,10);
   }
+  if (betweenSamples) return;
   pane.overlaps.textContent=format(timingTick?pane.data.measurements[timingTick-1][2]:0);
   inspect(pane);
 }

@@ -18,6 +18,9 @@ function animate(now) {
   if (before!==frame) {
     timingTick=frames[frame].tick;
     draw();
+  } else {
+    // Do not rebuild the inspector, controls and charts at display frequency.
+    for (const pane of panes) drawMap(pane,true);
   }
   if (frame===frames.length-1) play(false);
   else request=requestAnimationFrame(animate);
@@ -60,7 +63,7 @@ function chooseGroup(group) {
 
 function focusUnit(id) {
   if (!Number.isInteger(id) || id<0 || id>=count) return chooseUnit(null);
-  const p=frames[frame].poses;
+  const p=displayPoses(panes[0],[id]);
   if (!present(p,id)) return chooseUnit(id);
   camera.x=p[3*id]/10;
   camera.y=p[3*id+1]/10;
@@ -106,7 +109,7 @@ function installCamera(pane) {
   };
   canvas.onpointerup=e=>{
     if (!e.isPrimary || !drag || drag.moved) return;
-    const view=transform(canvas), poses=pane.frames[frame].poses;
+    const view=transform(canvas), poses=pane.display;
     let best=Infinity, winner=null;
     for (const id of visible()) {
       if (!present(poses,id)) continue;
@@ -236,7 +239,7 @@ el("file").onchange=async e=>{
 };
 
 el("name").textContent=scene.name.replaceAll("_"," ")+" · "+format(count)+" units";
-el("case").textContent=recording.report.benchmark+" · Seed "+recording.seed+" · Order "+recording.order+" · "+hz+" Hz";
+el("case").textContent=recording.report.benchmark+" · Seed "+recording.seed+" · Order "+recording.order+" · "+hz+" Hz physics";
 el("seek").max=frames.length-1;
 el("seek").oninput=e=>seek(Number(e.target.value));
 el("play").onclick=()=>{
