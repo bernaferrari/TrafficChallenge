@@ -2,7 +2,7 @@
 const camera = {x:width/2, y:height/2, zoom:1};
 function transform(canvas) {
   const w=canvas.clientWidth, h=canvas.clientHeight;
-  const scale=camera.zoom*Math.min((w-20)/width, (h-20)/height);
+  const scale=camera.zoom*Math.min(w/width, h/height);
   return {scale, x:w/2-camera.x*scale, y:h/2-camera.y*scale};
 }
 
@@ -23,16 +23,16 @@ function paintTerrain(pane) {
   canvas.width=grid.width*density;
   canvas.height=grid.height*density;
   const ctx=canvas.getContext("2d");
-  ctx.fillStyle="#202a32";
+  const surface=ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+  surface.addColorStop(0,"#243440");
+  surface.addColorStop(1,"#18232d");
+  ctx.fillStyle=surface;
   ctx.fillRect(0,0,canvas.width,canvas.height);
   pane.ground.cells.forEach((ground,i)=>{
     if (!groundInk[ground]) return;
     ctx.fillStyle=groundInk[ground];
     ctx.fillRect((i%grid.width)*density,Math.floor(i/grid.width)*density,density,density);
   });
-  ctx.fillStyle="#303e48";
-  for (let i=0; i<canvas.width; i+=5*density) ctx.fillRect(i,0,1,canvas.height);
-  for (let i=0; i<canvas.height; i+=5*density) ctx.fillRect(0,i,canvas.width,1);
   ctx.fillStyle="#de9c49";
   for (const i of pane.closing) {
     ctx.fillRect((i%grid.width)*density,Math.floor(i/grid.width)*density,density,density);
@@ -207,11 +207,20 @@ function drawMap(pane, betweenSamples=false) {
   if (!betweenSamples) syncState(pane,tick);
   const ctx=setup(canvas);
   const view=transform(canvas);
+  if (!(view.scale>0)) return;
   const unit=1/view.scale;
   ctx.translate(view.x,view.y);
   ctx.scale(view.scale,view.scale);
-  ctx.imageSmoothingEnabled=false;
+  ctx.imageSmoothingEnabled=pane.terrain.width>width*view.scale;
   ctx.drawImage(pane.terrain,0,0,width,height);
+  ctx.imageSmoothingEnabled=false;
+  // Align the grid to screen pixels so downsampling never drops a line.
+  let spacing=5*grid.cell;
+  while (spacing*view.scale<14) spacing*=2;
+  ctx.fillStyle="#c6e0ff10";
+  const align=(v,offset)=>(Math.round(v*view.scale+offset)-offset)*unit;
+  for (let x=spacing;x<width;x+=spacing) ctx.fillRect(align(x,view.x),0,unit,height);
+  for (let y=spacing;y<height;y+=spacing) ctx.fillRect(0,align(y,view.y),width,unit);
   if (pane.heat) ctx.drawImage(pane.heat,0,0,width,height);
   drawObjectives(ctx,tick,unit);
   const tails=el("trails").checked && frame>0;
@@ -280,13 +289,15 @@ function drawMap(pane, betweenSamples=false) {
     if (goal) ctx.strokeRect(goal[0]-5,goal[1]-5,10,10);
   }
   if (betweenSamples) return;
-  pane.overlaps.textContent=format(timingTick?pane.data.measurements[timingTick-1][2]:0);
+  const overlaps=timingTick ? pane.data.measurements[timingTick-1][2] : 0;
+  pane.overlaps.textContent=format(overlaps)+(overlaps===1?" overlap now":" overlaps now");
   inspect(pane);
 }
 
 function inspect(pane) {
   const box=pane.inspection;
   box.replaceChildren();
+  box.classList.toggle("unit",selected!==null);
   if (selected!==null) {
     const {poses,tick}=pane.frames[frame], k=selected*3;
     const x=poses[k]/10, y=poses[k+1]/10;
@@ -294,7 +305,7 @@ function inspect(pane) {
     const speed=frame && present(prev.poses,selected) ? hz*Math.hypot(poses[k]-prev.poses[k],poses[k+1]-prev.poses[k+1])/(10*(tick-prev.tick)) : 0;
     const goal=pane.goals[selected];
     const a=agents[selected];
-    text(box,"#" + selected + " " + a.kind + " · G" + a.group, color(a.group),"strong");
+    text(box,a.kind.replace(/([a-z])([A-Z])/g,"$1 $2")+" #"+selected+" · G"+a.group, color(a.group),"strong");
     if (!present(poses,selected)) {
       const life=lifetimes.get(a.group);
       const status=life && tick>life.remove ? "Removed" :
@@ -303,8 +314,8 @@ function inspect(pane) {
       text(box,status);
       return;
     }
-    text(box,"(" + x.toFixed(1) + ", " + y.toFixed(1) + ")");
     text(box,speed.toFixed(1) + " units/s");
+    text(box,"(" + x.toFixed(1) + ", " + y.toFixed(1) + ")");
     if (goal) {
       const distance=Math.hypot(goal[0]-x,goal[1]-y);
       const radius=scene.rules.rally_radius;
@@ -313,37 +324,9 @@ function inspect(pane) {
     } else text(box,"No active order");
     return;
   }
-  const o=pane.out;
-  const group=o.formations.find(f=>f.group===filter);
   if (filter!==null) {
+    const group=pane.out.formations.find(f=>f.group===filter);
     text(box, filter===scene.rules.independent ? "Neutral column · referee controlled" : group ? "G"+filter+" · "+group.settled+" / "+group.ordered+" settled" : "G"+filter+" · Parked");
-  } else {
-    text(box,"Weakest group "+(100*o.worst_formation).toFixed(1)+"%");
-  }
-  const field=o.field;
-  if (field.service_fraction!=null) {
-    text(box,format(field.services_completed)+" services · "+(100*field.service_fraction).toFixed(1)+"%");
-  } else if (scene.rules.facility?.kind==="Tunnel") text(box,format(field.services_completed)+" tunnel exits");
-  if (field.order_credits.length) {
-    const credits=field.order_credits.map(x=>(100*x).toFixed(0)+"%");
-    text(box,credits.length<=10 ? "Leg credit "+credits.join(" · ") :
-      credits.length+" legs · "+(100*field.order_credits.reduce((a,b)=>a+b,0)/credits.length).toFixed(1)+"% mean");
-  }
-  if (scene.rules.capture) text(box,field.capture_at_s==null ?
-    "Longest hold "+field.capture_hold_s.toFixed(1)+" s" : "Secured at "+field.capture_at_s.toFixed(1)+" s");
-  if (scene.redirect) text(box,(field.first_order_fraction*100).toFixed(1)+"% initial response");
-  if (field.independent) text(box,field.independent_settled+" / "+field.independent+" neutral arrivals");
-  if (field.exposure_s_per_unit) text(box,field.exposure_s_per_unit.toFixed(1)+" s exposed per unit");
-  if (scene.rules?.shuttle) text(box,format(o.jobs_completed)+" jobs · "+o.jobs_per_minute.toFixed(1)+"/min");
-  if (scene.rules?.deadline) text(box,(100*o.on_time_fraction).toFixed(1)+"% on time");
-  if (scene.rules?.priority!=null) text(box,(100*o.priority_fraction).toFixed(1)+"% priority credit");
-  if (scene.rules?.escort) text(box,(100*o.escort_fraction).toFixed(1)+"% in escort range");
-  text(box,o.jam_s_per_unit.toFixed(1)+" s stopped per unit");
-  text(box,o.unproductive_s_per_unit.toFixed(1)+" s without progress per unit");
-  text(box,Math.round(o.turn_deg_per_unit)+"° per unit");
-  if (pane.data.report.resources?.peak_memory_bytes) {
-    text(box,(pane.data.report.resources.peak_memory_bytes/1048576).toFixed(1)+" MiB peak");
-    text(box,format(pane.data.report.resources.peak_tick_fuel)+" peak fuel per tick");
   }
 }
 
@@ -383,9 +366,9 @@ function draw() {
   for (const pane of panes) pane.canvas.style.touchAction=camera.zoom===1?"pan-y":"none";
   el("zoom-out").disabled=camera.zoom===1;
   el("zoom-in").disabled=camera.zoom===48;
-  el("time").textContent=seconds(frames[frame].tick)+" / "+seconds(ticks);
+  el("time").textContent=timecode(frames[frame].tick);
   el("seek").value=frame;
-  el("seek").setAttribute("aria-valuetext", el("time").textContent);
+  el("seek").setAttribute("aria-valuetext", seconds(frames[frame].tick)+" of "+seconds(ticks));
   el("seek").style.setProperty("--played", (100*frame/Math.max(1,frames.length-1))+"%");
   document.dispatchEvent(new Event("replay:sync"));
 }

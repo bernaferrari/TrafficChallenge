@@ -15,6 +15,10 @@ const groundInk={Mud:"#7e563b",Exposed:"#7a353b"};
 const width = grid.width * grid.cell, height = grid.height * grid.cell;
 const count = agents.length;
 const format = n => n.toLocaleString("en-US");
+function timecode(tick) {
+  const tenths = Math.round(tick * 10 / hz);
+  return Math.floor(tenths / 600)+":"+String(Math.floor(tenths / 10)%60).padStart(2,"0")+"."+(tenths%10);
+}
 const seconds = tick => (tick / hz).toFixed(1) + " s";
 const palette = ["#ff834c","#64b7ff","#66e3bc","#cca1ff","#5ce2b7","#ff92aa","#a4b5ff"];
 const accents = ["#c8f592","#8fcaff"];
@@ -89,17 +93,21 @@ const qualityFields = [
   ["overshoots","Overshoots"],["idle_drift","Idle drift","units"],
   ["blocked_spawns","Blocked spawns"],["worst_spawn_delay_s","Spawn delay","s"]
 ];
+function metric(table,label,value) {
+  const row = document.createElement("div");
+  text(row,label,null,"dt");
+  text(row,value,null,"dd");
+  table.append(row);
+}
+
 function showQuality(root, q) {
-  root.querySelector("summary").textContent = "Movement quality  ·  " + q.score.toFixed(1) + "/100  ·  " +
-    (q.clean_finish ? "Clean finish" : format(q.stuck_units)+" stranded");
+  text(root.querySelector(".rating"),q.score.toFixed(1));
+  text(root.querySelector(".rating")," / 100");
   const table = root.querySelector("dl");
   for (const [key,label,unit] of qualityFields) {
-    const row = document.createElement("div");
-    text(row,label,null,"dt");
     const value = unit==="%" ? (q[key]*100).toFixed(1)+"%" :
       unit ? q[key].toFixed(2)+" "+unit : format(q[key]);
-    text(row,value,null,"dd");
-    table.append(row);
+    metric(table,label,value);
   }
 }
 
@@ -153,30 +161,73 @@ function checkedComparison(data) {
   return data;
 }
 
+function showStatistics(root,report) {
+  const table=root.querySelector("dl"), o=report.outcome;
+  const p95=report.tick.p95_ms;
+  metric(table,"Weakest formation",(100*o.worst_formation).toFixed(1)+"%");
+  metric(table,"Stopped per unit",o.jam_s_per_unit.toFixed(1)+" s");
+  metric(table,"No progress per unit",o.unproductive_s_per_unit.toFixed(1)+" s");
+  metric(table,"Turning per unit",Math.round(o.turn_deg_per_unit)+"°");
+  metric(table,"Tick time (p95)",p95<0.1 ? (p95*1000).toFixed(1)+" µs" : p95.toFixed(2)+" ms");
+  if (report.resources?.peak_memory_bytes) {
+    metric(table,"Peak memory",(report.resources.peak_memory_bytes/1048576).toFixed(1)+" MiB");
+    metric(table,"Peak fuel per tick",format(report.resources.peak_tick_fuel));
+  }
+  const box=root.querySelector(".objectives");
+  const field=o.field;
+  if (field.service_fraction!=null) {
+    text(box,format(field.services_completed)+" services · "+(100*field.service_fraction).toFixed(1)+"%");
+  } else if (scene.rules.facility?.kind==="Tunnel") text(box,format(field.services_completed)+" tunnel exits");
+  if (field.order_credits.length) {
+    const credits=field.order_credits.map(x=>(100*x).toFixed(0)+"%");
+    text(box,credits.length<=10 ? "Leg credit "+credits.join(" · ") :
+      credits.length+" legs · "+(100*field.order_credits.reduce((a,b)=>a+b,0)/credits.length).toFixed(1)+"% mean");
+  }
+  if (scene.rules.capture) text(box,field.capture_at_s==null ?
+    "Longest hold "+field.capture_hold_s.toFixed(1)+" s" : "Secured at "+field.capture_at_s.toFixed(1)+" s");
+  if (scene.redirect) text(box,(field.first_order_fraction*100).toFixed(1)+"% initial response");
+  if (field.independent) text(box,field.independent_settled+" / "+field.independent+" neutral arrivals");
+  if (field.exposure_s_per_unit) text(box,field.exposure_s_per_unit.toFixed(1)+" s exposed per unit");
+  if (scene.rules?.shuttle) text(box,format(o.jobs_completed)+" jobs · "+o.jobs_per_minute.toFixed(1)+"/min");
+  if (scene.rules?.deadline) text(box,(100*o.on_time_fraction).toFixed(1)+"% on time");
+  if (scene.rules?.priority!=null) text(box,(100*o.priority_fraction).toFixed(1)+"% priority credit");
+  if (scene.rules?.escort) text(box,(100*o.escort_fraction).toFixed(1)+"% in escort range");
+}
+
 function makePane(data, label, slot) {
-  const root = el("pane").content.firstElementChild.cloneNode(true);
-  const find = selector => root.querySelector(selector);
+  const fragment = el("pane").content.cloneNode(true);
+  const find = selector => fragment.querySelector(selector);
+  const root = find("article"), report = find(".report");
   const letter = slot ? "B" : "A";
-  find("b").textContent = letter;
-  find(".run span").textContent = label;
-  find(".run span").title = label;
+  for (const run of fragment.querySelectorAll(".run")) {
+    run.querySelector("b").textContent = letter;
+    run.querySelector("span").textContent = label;
+    run.title = label;
+  }
   const out = data.report.outcome;
   find(".score").textContent = out.score.toFixed(2);
-  find(".settled").textContent = format(out.settled) + " / " + format(out.ordered);
-  if (out.control) showQuality(find(".quality"),out.control);
-  else find(".quality").hidden=true;
-  const p95=data.report.tick.p95_ms;
-  find(".cost").textContent = p95<0.1 ? (p95*1000).toFixed(1)+" µs" : p95.toFixed(2)+" ms";
+  text(find(".settled"),format(out.settled));
+  text(find(".settled")," / "+format(out.ordered));
+  if (out.control) {
+    find(".stuck").textContent = format(out.control.stuck_units);
+    if (out.control.stuck_units) find(".stuck").classList.add("warning");
+    showQuality(find(".quality"),out.control);
+  } else {
+    find(".quality").hidden=true;
+    find(".stuck").textContent = "—";
+  }
+  showStatistics(find(".statistics"),data.report);
   const canvas = find(".map");
   canvas.setAttribute("aria-label","Replay " + letter + " · " + label);
   for (const snap of data.frames) snap.poses = Int32Array.from(snap.poses);
   const frames = [{tick:0, poses:initial}, ...data.frames];
   const pane = {
-    root, data, frames, out, canvas, letter, accent:accents[slot],
+    root, report, data, frames, out, canvas, letter, accent:accents[slot],
     inspection:find(".inspection"), overlaps:find(".overlaps"),
     ground:new GroundTimeline(), terrain:document.createElement("canvas"), tileIndex:-1, orderIndex:-1
   };
   el("panes").append(root);
+  el("reports").append(report);
   return pane;
 }
 

@@ -1,4 +1,4 @@
-import { ArrowUpRight, Play } from "lucide-react"
+import { ArrowUpRight, Columns2, Play } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog"
 import { useEffect, useRef, useState } from "react"
 import { ShareButton } from "./ShareButton"
@@ -200,6 +200,7 @@ export function ReplayDialog({
   change: (selection: Selection) => void
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
+  const dialog = useRef<HTMLDivElement>(null)
   useEffect(() => {
     function receive(e: MessageEvent) {
       if (frame.current && e.source === frame.current.contentWindow && e.data === "traffic:close")
@@ -211,6 +212,7 @@ export function ReplayDialog({
   const replay = selected?.replay
   const vs = selected?.vs
   const alternatives = replays.filter((r) => r.course === replay?.course && r.name !== replay?.name)
+  const heading = replay && (alternatives.length ? courseName(replay.course) : title(replay))
   const url =
     replay && vs
       ? replay.course + ".match.html?planner=" + replay.planner + "&vs=" + vs
@@ -224,33 +226,45 @@ export function ReplayDialog({
     >
       {replay && (
         <DialogContent
+          ref={dialog}
+          initialFocus={dialog}
           finalFocus={() => {
             restoreFocus()
             return false
           }}
-          className="bg-background flex h-[94dvh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:h-dvh max-sm:w-screen max-sm:max-w-none max-sm:rounded-none sm:max-w-[1440px]"
+          className="bg-background flex h-[94dvh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:h-dvh max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0 sm:max-w-[1440px]"
         >
-          <div className="flex min-h-14 flex-wrap items-center gap-1 border-b py-1.5 pr-14 pl-3 sm:gap-3 sm:pl-5">
-            <DialogTitle className="mr-auto text-sm sm:text-base">
-              {collection(replay) === "highlights"
-                ? title(replay)
-                : courseName(replay.course) + " · " + title(replay)}
+          <div className="flex min-h-14 items-center border-b py-1.5 pr-[50px] pl-4 sm:gap-2 sm:pl-5">
+            <DialogTitle className="mr-auto flex min-w-0 flex-col gap-0.5 pr-2">
+              <span className="truncate text-[15px] leading-5 font-semibold tracking-tight sm:text-base">
+                {heading}
+              </span>
+              <span className="text-muted-foreground truncate text-xs leading-4 font-normal">
+                {planners[replay.planner].title}
+                {vs
+                  ? " vs " + planners[vs].title
+                  : " · " + replay.count.toLocaleString("en-US") + " units"}
+              </span>
             </DialogTitle>
             <DialogDescription className="sr-only">
               Recorded simulation. Use the playback controls or choose a bookmark.
             </DialogDescription>
             {alternatives.length > 0 && (
-              <div className="w-44 max-sm:order-last max-sm:w-full">
+              <div className="mr-1 shrink-0">
                 <Select
                   value={vs ?? "solo"}
                   onValueChange={(v) => {
                     if (v) change({ replay, vs: v === "solo" ? undefined : (v as Planner) })
                   }}
                 >
-                  <SelectTrigger aria-label="Compare against">
-                    <SelectValue>{vs ? "vs. " + planners[vs].title : "Compare with…"}</SelectValue>
+                  <SelectTrigger
+                    aria-label="Compare against"
+                    className="h-11 gap-1.5 px-2 text-[13px] sm:px-3"
+                  >
+                    <Columns2 className="size-4 max-[399px]:hidden max-[354px]:block" />
+                    <SelectValue className="max-[354px]:sr-only">Compare</SelectValue>
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="min-w-40">
                     <SelectItem value="solo" label="Single run">
                       Single run
                     </SelectItem>
@@ -279,7 +293,7 @@ export function ReplayDialog({
           <iframe
             ref={frame}
             className="min-h-0 w-full flex-1"
-            title={title(replay) + " interactive replay"}
+            title={heading + " interactive replay"}
             src={url + (vs ? "&" : "?") + "play=1"}
           />
         </DialogContent>

@@ -2,7 +2,8 @@ let playing=false, clock=0, last=0, request=0;
 function play(on) {
   cancelAnimationFrame(request);
   playing=on;
-  el("play").textContent=on ? "Pause" : "Play";
+  el("play").setAttribute("aria-label",on ? "Pause" : "Play");
+  el("play").classList.toggle("playing",on);
   last=performance.now();
   if (on && !document.hidden) request=requestAnimationFrame(animate);
 }
@@ -48,7 +49,6 @@ function fit() {
 function chooseUnit(id) {
   selected=id;
   el("unit").value=selected??"";
-  el("clear").hidden=selected===null;
   if (id!==null && filter!==null && filter!==agents[id].group) chooseGroup(null);
   else draw();
 }
@@ -124,6 +124,11 @@ function installCamera(pane) {
     chooseUnit(winner);
   };
   canvas.onlostpointercapture=()=>drag=null;
+  pane.root.querySelector(".dismiss").onclick=()=>{
+    if (selected!==null) chooseUnit(null);
+    else chooseGroup(null);
+    canvas.focus({preventScroll:true});
+  };
   pane.peaks=[0,1,2].map(metric=>peak(pane,metric));
 }
 
@@ -141,6 +146,7 @@ function bookmark(label,tick,pane=null,{point=null,group=null,metric=null}={}) {
     if (selected!==null) chooseUnit(null);
     if (filter!==group) chooseGroup(group);
     seekTick(tick,true);
+    el("panes").scrollIntoView({block:"nearest"});
   };
   el("marks").append(button);
 }
@@ -191,7 +197,7 @@ function refreshBookmarks() {
 
 function syncLayout() {
   const paired=panes.length===2;
-  el("panes").classList.toggle("paired",paired);
+  document.body.classList.toggle("paired",paired);
   el("remove").hidden=!paired;
   el("compare").textContent=paired?"Replace B":"Compare replay";
   el("message").hidden=true;
@@ -201,7 +207,10 @@ function syncLayout() {
 }
 
 function removeComparison() {
-  if (panes.length===2) panes.pop().root.remove();
+  if (panes.length!==2) return;
+  const pane=panes.pop();
+  pane.root.remove();
+  pane.report.remove();
 }
 
 el("compare").onclick=()=>el("file").click();
@@ -240,6 +249,8 @@ el("file").onchange=async e=>{
 
 el("name").textContent=scene.name.replaceAll("_"," ")+" · "+format(count)+" units";
 el("case").textContent=recording.report.benchmark+" · Seed "+recording.seed+" · Order "+recording.order+" · "+hz+" Hz physics";
+el("duration").textContent=timecode(ticks);
+el("panes").style.setProperty("--ratio",width+"/"+height);
 el("seek").max=frames.length-1;
 el("seek").oninput=e=>seek(Number(e.target.value));
 el("play").onclick=()=>{
@@ -258,7 +269,6 @@ el("posts").checked=count<=100;
 for (const key of ["posts","trails"]) el(key).onchange=draw;
 el("unit").max=count-1;
 el("unit").onchange=e=>focusUnit(e.target.valueAsNumber);
-el("clear").onclick=()=>chooseUnit(null);
 for (const group of [...groups.keys()].sort((a,b)=>a-b)) {
   const name=describeGroup(group);
   el("formation").add(new Option(name,group));
