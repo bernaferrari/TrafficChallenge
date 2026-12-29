@@ -226,7 +226,7 @@ pub(crate) fn wreck_cells(grid: &Grid, a: &Agent) -> Vec<usize> {
 fn drive(grid: &Grid, a: &mut Agent, cmd: Command) -> Hull {
     let mut hull = Hull::of(grid, a);
     let limits = grid.limits(a.kind, a.pos);
-    let reverse = cmd.reverse && a.kind.tracked();
+    let reverse = cmd.reverse;
     let max_speed = if reverse {
         limits.speed * 0.6
     } else {
@@ -306,6 +306,14 @@ pub struct Physics {
     correction_distance: f64,
     pushes: Vec<f32>,
     blocked_drivers: Vec<usize>,
+    contacts: Vec<(usize, usize)>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Pass {
+    Resolve,
+    CacheVehicles,
+    Measure,
 }
 
 impl Physics {
@@ -357,49 +365,82 @@ impl Physics {
         }
         self.next.resize(agents.len(), EMPTY);
         self.corrections.resize(agents.len(), Vec2::ZERO);
-        for _ in 0..2 {
+        self.contacts.clear();
+        for pass in [Pass::Resolve, Pass::CacheVehicles] {
             self.corrections.fill(Vec2::ZERO);
-            if self.pairs(grid, agents, true) == 0 {
+            if self.pairs(grid, agents, pass) == 0 {
                 return 0;
             }
-            for (id, ((a, hull), &push)) in agents
-                .iter_mut()
-                .zip(&self.hulls)
-                .zip(&self.corrections)
-                .enumerate()
-            {
+            self.apply_pushes(grid, terrain, agents);
+        }
+
+        // A line of bumper contacts can cancel at the middle driver. Relax
+        // only the cached vehicle pairs toward half clearance. This avoids
+        // rebuilding the spatial index or pushing pedestrians repeatedly.
+        let minimum = grid.vehicle_gap() * 0.5;
+        for _ in 0..4 {
+            if self.contacts.is_empty() {
+                break;
+            }
+            self.corrections.fill(Vec2::ZERO);
+            let mut compressed = false;
+            for &(i, j) in &self.contacts {
+                let push =
+                    self.hulls[i].separate(self.hulls[j], agents[j].pos - agents[i].pos, minimum);
                 if push != Vec2::ZERO {
-                    let step = hull.travel(terrain(a), a.pos, push.clamp_length_max(2.));
-                    // Two moving drivers share a contact. Once their combined
-                    // correction consumes half the safety gap, shed excess
-                    // closing speed. Sideways nudges never add drive.
-                    if !hull.disc && a.velocity.dot(push) < 0. {
-                        let speed = a.velocity.dot(hull.axis);
-                        let lost =
-                            (push.dot(hull.axis).abs() - grid.vehicle_gap() * 0.25).max(0.) / DT;
-                        a.velocity = hull.axis * (speed.abs() - lost).max(0.).copysign(speed);
-                    }
-                    self.correction_distance += f64::from(step.length());
-                    self.pushes[id] += step.length();
-                    a.pos += step;
+                    accumulate(&mut self.corrections, agents, i, j, push);
+                    compressed = true;
                 }
             }
+            if !compressed {
+                break;
+            }
+            self.apply_pushes(grid, terrain, agents);
         }
-        // A driver still intersecting another chassis must not carry forward
-        // momentum into it next tick. Only stop inward motion, after the
-        // immutable pair sweep. Keep reversing away and sliding past legal.
-        let residual = self.pairs(grid, agents, false);
+        let residual = self.pairs(grid, agents, Pass::Measure);
         for i in self.blocked_drivers.drain(..) {
             agents[i].velocity = Vec2::ZERO;
         }
         residual
     }
 
-    fn pairs(&mut self, grid: &Grid, agents: &[Agent], resolve: bool) -> usize {
-        // Smaller bins keep all-pedestrian crowds close to linear even at
-        // 100,000 actors. A diagonal bounds every orientation of a chassis.
-        // Keep scoring actual penetrations separately from clearance corrections.
-        let gap = if resolve { grid.vehicle_gap() } else { 0. };
+    fn apply_pushes<'g>(
+        &mut self,
+        grid: &Grid,
+        terrain: impl Fn(&Agent) -> &'g Grid,
+        agents: &mut [Agent],
+    ) {
+        for (id, ((a, hull), &push)) in agents
+            .iter_mut()
+            .zip(&self.hulls)
+            .zip(&self.corrections)
+            .enumerate()
+        {
+            if push != Vec2::ZERO {
+                let step = hull.travel(terrain(a), a.pos, push.clamp_length_max(2.));
+                // Two moving drivers share a contact. Once their combined
+                // correction consumes half the safety gap, shed excess
+                // closing speed. Sideways nudges never add drive.
+                if !hull.disc && a.velocity.dot(push) < 0. {
+                    let speed = a.velocity.dot(hull.axis);
+                    let lost = (push.dot(hull.axis).abs() - grid.vehicle_gap() * 0.25).max(0.) / DT;
+                    a.velocity = hull.axis * (speed.abs() - lost).max(0.).copysign(speed);
+                }
+                self.correction_distance += f64::from(step.length());
+                self.pushes[id] += step.length();
+                a.pos += step;
+            }
+        }
+    }
+
+    fn pairs(&mut self, grid: &Grid, agents: &[Agent], pass: Pass) -> usize {
+        // Measure with a braking margin. Exclude that margin from the
+        // overlap score, which still uses physical penetration only.
+        let gap = if pass == Pass::Measure {
+            grid.vehicle_gap() * 0.75
+        } else {
+            grid.vehicle_gap()
+        };
         let diameter = self.diameter;
         let width = ((grid.width as f32 * grid.cell) / diameter).ceil() as usize + 2;
         let height = ((grid.height as f32 * grid.cell) / diameter).ceil() as usize + 2;
@@ -430,26 +471,28 @@ impl Physics {
                         }
                         let other = self.hulls[j];
                         let push = hull.separate(other, d, gap);
-                        if !resolve {
-                            if push.length_squared() <= RESIDUAL * RESIDUAL {
-                                continue;
-                            }
-                            count += 1;
-                            if !hull.disc && !other.disc {
-                                if push.dot(a.velocity) > 0. {
+                        if push == Vec2::ZERO {
+                            continue;
+                        }
+                        let vehicles = !hull.disc && !other.disc;
+                        if pass == Pass::Measure {
+                            let threshold = if vehicles { gap + RESIDUAL } else { RESIDUAL };
+                            let overlap = push.length_squared() > threshold * threshold;
+                            count += usize::from(overlap);
+                            if vehicles && (overlap || push.dot(a.velocity - b.velocity) > 0.) {
+                                if should_brake(a.velocity, push, overlap) {
                                     self.blocked_drivers.push(i);
                                 }
-                                if push.dot(b.velocity) < 0. {
+                                if should_brake(b.velocity, -push, overlap) {
                                     self.blocked_drivers.push(j);
                                 }
                             }
-                            continue;
-                        }
-                        if push != Vec2::ZERO {
+                        } else {
+                            if pass == Pass::CacheVehicles && vehicles {
+                                self.contacts.push((i, j));
+                            }
                             count += 1;
-                            let (left, right) = response(a, b, push);
-                            self.corrections[i] += left;
-                            self.corrections[j] += right;
+                            accumulate(&mut self.corrections, agents, i, j, push);
                         }
                     }
                 }
@@ -459,6 +502,20 @@ impl Physics {
         }
         count
     }
+}
+
+// Inside the braking margin, allow glancing passes. At physical overlap
+// stop any inward motion. Moving away is always permitted in either gear.
+fn should_brake(velocity: Vec2, normal: Vec2, overlap: bool) -> bool {
+    let toward = velocity.dot(normal);
+    toward > 0.
+        && (overlap || 4. * toward * toward > velocity.length_squared() * normal.length_squared())
+}
+
+fn accumulate(corrections: &mut [Vec2], agents: &[Agent], i: usize, j: usize, push: Vec2) {
+    let (left, right) = response(&agents[i], &agents[j], push);
+    corrections[i] += left;
+    corrections[j] += right;
 }
 
 fn response(a: &Agent, b: &Agent, push: Vec2) -> (Vec2, Vec2) {
@@ -702,6 +759,31 @@ mod tests {
             assert!((pair[1].pos.y - 100.) * side > 8.);
             assert!(pair[1].pos.x < 140.);
             assert_eq!(overlap(&grid, &pair[0], &pair[1]), 0.);
+        }
+    }
+
+    #[test]
+    fn fast_followers_brake_before_a_stopped_queue_collapses() {
+        let grid = Grid::new(80, 40, 10.);
+        for kind in [Kind::Car, Kind::LightTank] {
+            let mut physics = Physics::default();
+            let length = 2. * grid.half(kind).x;
+            let mut queue = [agent(kind, 500., 100.); 6];
+            let mut commands = [Command::default(); 6];
+            for i in 1..queue.len() {
+                queue[i].pos.x -= i as f32 * (length + grid.vehicle_gap());
+                queue[i].goal = Some(Vec2::new(700., 100.));
+                queue[i].velocity = Vec2::X * grid.speed(kind);
+                commands[i].velocity = queue[i].velocity;
+            }
+            for tick in 0..90 {
+                assert_eq!(physics.step(&grid, &mut queue, &commands), 0);
+                for pair in queue.windows(2) {
+                    let clearance = pair[0].pos.x - pair[1].pos.x - length;
+                    assert!(clearance > 0., "{kind:?} tick {tick} gap {clearance}");
+                }
+                assert_eq!(queue[0].pos.x, 500.);
+            }
         }
     }
 

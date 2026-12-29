@@ -46,6 +46,7 @@ struct Route {
     next: usize,
     start: f32,
     bay: Vec2,
+    reverse_range: f32,
 }
 
 #[derive(Default)]
@@ -70,15 +71,28 @@ impl Solver {
                 .goal
                 .map(|p| self.roads.reserve(grid, a, p))
                 .unwrap_or_default();
+            let offset = rally
+                .as_ref()
+                .map_or(Vec2::ZERO, |r| (a.pos - r.center) * r.scale);
+            let short = 2. * grid.half(a.kind).x.max(a.tolerance());
+            // A nearby order can arrive at full speed. Include the distance
+            // spent braking so crossing the cutoff cannot trigger a U-turn.
+            let coast = if a
+                .goal
+                .is_some_and(|p| a.pos.distance_squared(p + offset) <= short * short)
+            {
+                a.velocity.length_squared() / (2. * grid.limits(a.kind, a.pos).acceleration)
+            } else {
+                0.
+            };
             self.routes.push(Route {
                 goal: a.goal,
-                offset: rally
-                    .as_ref()
-                    .map_or(Vec2::ZERO, |r| (a.pos - r.center) * r.scale),
+                offset,
                 path,
                 next: 0,
                 start: 0.,
                 bay: a.pos,
+                reverse_range: short + coast,
             });
         }
         let axis = self.roads.axis;
@@ -220,7 +234,7 @@ impl Solver {
         self.advance_lights(grid, tick, agents);
         self.neighbors.rebuild(grid, agents);
         for (id, a) in agents.iter().enumerate() {
-            commands[id].velocity = Vec2::ZERO;
+            commands[id] = Command::default();
             let Some(goal) = a.goal else { continue };
             let goal = goal + self.routes[id].offset;
             let (aim, aligned) = self.target(grid, tick, id, a, goal);
@@ -235,12 +249,22 @@ impl Solver {
             // Infantry on a direct formation leg already have distinct
             // posts. Avoid an all-neighbor sweep through dense ranks.
             let hold_rank = grid.objective.rally_radius.is_some() && a.kind == Kind::Infantry;
-            commands[id].velocity = if aim == goal && (hold_rank || range < 2.5 * a.tolerance()) {
+            let velocity = if aim == goal && (hold_rank || range < 2.5 * a.tolerance()) {
                 forward * speed
             } else {
                 self.neighbors
                     .steer(grid, agents, id, forward, speed, aligned)
             };
+            // A temporary lane target can be nearby even on a long route.
+            let reverse = aim == goal && range <= self.routes[id].reverse_range && {
+                let axis = if a.kind == Kind::Infantry {
+                    Vec2::from_angle(a.heading)
+                } else {
+                    self.neighbors.axes[id]
+                };
+                axis.dot(forward) < -std::f32::consts::FRAC_1_SQRT_2
+            };
+            commands[id] = Command { velocity, reverse };
         }
     }
 }

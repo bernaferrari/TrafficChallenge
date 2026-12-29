@@ -217,3 +217,81 @@ fn light_tanks_leave_room_for_a_heavy_from_another_squad_to_turn() {
         }) < 30.
     );
 }
+
+#[test]
+fn short_rear_orders_back_up_and_long_or_side_orders_turn() {
+    let grid = Grid::new(100, 100, 10.);
+    for kind in [
+        Kind::Infantry,
+        Kind::Car,
+        Kind::LightTank,
+        Kind::Tank,
+        Kind::HeavyTank,
+    ] {
+        let origin = Vec2::splat(500.);
+        let mut agents = [Agent {
+            kind,
+            group: 0,
+            pos: origin,
+            heading: 0.,
+            velocity: Vec2::ZERO,
+            goal: Some(origin - Vec2::X * 10.),
+        }];
+        let mut solver = Solver::default();
+        let mut physics = Physics::default();
+        let mut cmd = [Command::default()];
+        for t in 0..2 * crate::HZ {
+            solver.plan(t, &grid, &agents, &mut cmd);
+            if t == 0 {
+                assert!(cmd[0].reverse, "{kind:?}");
+            }
+            physics.step(&grid, &mut agents, &cmd);
+            assert!(agents[0].heading.abs() < 0.001);
+            assert!(agents[0].velocity.x <= 0.);
+            assert!(agents[0].velocity.length() <= 0.6 * grid.speed(kind) + 0.001);
+        }
+        let a = &mut agents[0];
+        assert!(a.pos.x < origin.x);
+        assert!(a.pos.distance(a.goal.unwrap()) <= a.tolerance());
+        assert_eq!(a.velocity, Vec2::ZERO);
+        for delta in [Vec2::NEG_X * 150., Vec2::Y * 10., Vec2::X * 10.] {
+            agents[0].goal = Some(agents[0].pos + delta);
+            cmd[0].reverse = true;
+            solver.plan(1, &grid, &agents, &mut cmd);
+            assert!(!cmd[0].reverse);
+            assert!(cmd[0].velocity.dot(delta) > 0.);
+        }
+    }
+}
+
+#[test]
+fn a_short_reverse_order_survives_coasting_past_the_distance_limit() {
+    let grid = Grid::new(100, 100, 10.);
+    let mut solver = Solver::default();
+    let mut physics = Physics::default();
+    let kind = Kind::LightTank;
+    let post = Vec2::new(480., 500.);
+    let mut units = [Agent {
+        kind,
+        group: 0,
+        pos: Vec2::splat(500.),
+        heading: 0.,
+        velocity: Vec2::X * grid.speed(kind),
+        goal: Some(post),
+    }];
+    let mut commands = [Command::default()];
+    let mut coasted = false;
+    for tick in 0..3 * crate::HZ {
+        solver.plan(tick, &grid, &units, &mut commands);
+        physics.step(&grid, &mut units, &commands);
+        let a = units[0];
+        coasted |= a.pos.x - post.x > 2. * grid.half(kind).x;
+        assert!(a.heading.abs() < 0.001);
+    }
+    assert!(coasted);
+    assert!(units[0].pos.distance(post) < units[0].tolerance());
+    assert_eq!(units[0].velocity, Vec2::ZERO);
+    units[0].goal = Some(post - Vec2::X * 200.);
+    solver.plan(3 * crate::HZ, &grid, &units, &mut commands);
+    assert!(!commands[0].reverse);
+}

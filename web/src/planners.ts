@@ -11,7 +11,7 @@ export const planners = {
     title: "Starter",
     icon: Route,
     color: "#65b5ff",
-    strategy: "Reserves lanes, schedules convoys, and steers around nearby traffic.",
+    strategy: "Reserves lanes, schedules convoys, and backs up for short moves.",
   },
   flow: {
     title: "Flow",

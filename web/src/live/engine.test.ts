@@ -7,11 +7,15 @@ import { open, type World } from "./engine"
 
 // Independent projection check on the live Wasm poses. A center-distance
 // check misses the long side of a heavy tank when it swings around a scout.
-function checkClearance(units: World["units"], tick: number) {
-  for (const a of units) {
-    if (a.kind !== "light") continue
-    for (const b of units) {
-      if (b.kind !== "heavy") continue
+function checkClearance(units: World["units"], run: string, tick: number, minimum: number) {
+  for (let i = 0; i < units.length; i++) {
+    const a = units[i]
+    if (a.kind === "infantry") continue
+    for (let j = 0; j < i; j++) {
+      const b = units[j]
+      if (b.kind === "infantry") continue
+      const reach = a.halfLength + a.halfWidth + b.halfLength + b.halfWidth + minimum
+      if (Math.abs(a.x - b.x) > reach || Math.abs(a.y - b.y) > reach) continue
       const extent = (u: typeof a, axis: number) =>
         u.halfLength * Math.abs(Math.cos(u.angle - axis)) +
         u.halfWidth * Math.abs(Math.sin(u.angle - axis))
@@ -25,7 +29,10 @@ function checkClearance(units: World["units"], tick: number) {
         gap(b.angle),
         gap(b.angle + Math.PI / 2),
       )
-      assert.ok(distance >= 2, `Mixed armor tick ${tick}: only ${distance} units of clearance`)
+      assert.ok(
+        distance >= minimum,
+        `${run} tick ${tick}, ${a.kind} ${i} and ${b.kind} ${j} have ${distance} clearance`,
+      )
     }
   }
 }
@@ -51,14 +58,18 @@ for (const [course, { id, count }] of courses.entries()) {
       const start = structuredClone(world.units)
       assert.equal(world.advance(0), 0)
       assert.deepEqual(world.units, start)
-      const inspect = id === "mixed-armor" && planner === 0
+      const inspect = world.units.some((a) => a.kind !== "infantry")
       const batch = inspect ? 1 : 8
+      const minimum = planner === 0 ? 2 : world.units.some((a) => a.kind === "light") ? 1.5 : 0.1
+      const run = `${id} planner ${planner}`
+      if (inspect) checkClearance(world.units, run, 0, minimum)
       for (let t = 0; t < world.duration; t += batch) {
         const steps = Math.min(batch, world.duration - t)
         assert.equal(world.advance(steps), t + steps)
-        if (inspect) checkClearance(world.units, t + steps)
+        if (inspect) checkClearance(world.units, run, t + steps, minimum)
       }
-      if (inspect) assert.ok(world.settledAt > 0, "Mixed armor must still finish")
+      if (id === "mixed-armor" && planner <= 1)
+        assert.ok(world.settledAt > 0, "Mixed armor must still finish")
       assert.ok(world.units.some((a, i) => a.x !== start[i].x || a.y !== start[i].y))
       for (const a of world.units) {
         assert.ok(
@@ -97,6 +108,31 @@ for (const [course, { id, count }] of courses.entries()) {
     }
   }
 }
+// Rewind and replay a short player order. Backing is automatic here, so
+// it must not latch the squad's manual override or rotate a single hull.
+const field = await open(
+  courses.findIndex((c) => c.id === "open"),
+  0,
+)
+try {
+  const before = structuredClone(field.units)
+  const cx = before.reduce((sum, a) => sum + a.x, 0) / before.length
+  const cy = before.reduce((sum, a) => sum + a.y, 0) / before.length
+  assert.ok(field.order(0, cx - 20, cy))
+  for (let tick = 0; tick < 60; tick++) {
+    field.advance(1)
+    assert.ok(field.units.every((a, i) => Math.abs(a.angle - before[i].angle) < 0.001))
+  }
+  assert.equal(field.reversed, 0)
+  assert.ok(field.units.every((a, i) => a.x < before[i].x && a.status === 1))
+  const after = structuredClone(field.units)
+  field.seek(0)
+  field.seek(60)
+  assert.deepEqual(field.units, after)
+} finally {
+  field.close()
+}
+
 // The player can rescue a trapped column without changing the planner.
 const rescue = await open(
   courses.findIndex((c) => c.id === "backout"),

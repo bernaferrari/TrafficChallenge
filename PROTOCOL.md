@@ -27,13 +27,15 @@ Static checks cover placement, passage clearance and connectivity. The deadline 
 
 ### Vehicle clearance
 
-During both correction passes, the separating-axis test reserves a **single shared gap** of `4 × size` world units between vehicle hulls on the same deck. Terrain, pedestrians and checks for physical overlap use the original body dimensions. The bounded corrections can leave a smaller gap in a queue. They count toward pushed distance. Longitudinal pressure beyond a quarter of the nominal pair gap per driver reduces closing speed. A driver still moving into a vehicle with more than 0.5 units of residual penetration stops. Compare results only under identical judge hashes. The archived reference recordings use earlier physics.
+During the two broad-phase passes for contact resolution, the separating-axis test reserves a **single shared gap** of `4 × size` world units between vehicle hulls on the same deck. Terrain, pedestrians and checks for physical overlap use the original body dimensions. When a queue compresses, up to four further passes revisit vehicle pairs cached in the second pass. These aim to recover half the gap without another neighbor search. Every correction uses a wall sweep and counts toward pushed distance. A confined queue can still fall short.
+
+Longitudinal pressure beyond a quarter of the nominal pair gap per driver reduces closing speed. Inside three quarters of the gap, a closing pair brakes drivers moving within 60° of the inward contact normal. Glancing motion and retreat remain possible. With more than 0.5 units of actual penetration, any inward motion stops. Compare results only under identical judge hashes. The archived reference recordings use earlier physics.
 
 ### Tactical orders
 
 Player-issued orders can affect only a subset of groups. Each affected actor sees the current assigned post through its usual goal. A moving formation updates those posts at 30 Hz. At an order boundary, a new leg for the same group takes precedence. Otherwise its final destination returns. Actors retain their velocity and heading throughout. Future targets and change times stay private until issued. No weapons or damage simulation is required.
 
-When backing, a tank steers its rear toward the commanded velocity. Its reverse speed limit is 60% of the local forward limit. Changing gear preserves signed longitudinal speed, so the tank must brake first. Hull sweeps, yaw bounds and grip still apply. A car or infantry actor ignores the reverse bit.
+All actors accept the reverse bit. The velocity is always the desired direction of travel in world coordinates. In reverse, the actor turns to face away from that vector and targets at most 60% of local forward speed. Cars and tanks keep their signed longitudinal speed when changing gear and must brake before reversing. Infantry can step backward while facing forward and keep their normal acceleration limit. Hull sweeps, yaw bounds and terrain grip still apply.
 
 ## Scoring
 
@@ -86,7 +88,7 @@ For a row with scale S, the penalty is weight × x / (x + S), where x is the mea
 | Mean peak displacement of bystanders | 0.05 | 16 |
 | Fraction of bystanders ending outside home tolerance | 0.05 | direct fraction |
 
-Shuttle distance uses D times the greater of one and completed legs per actor. Jerk uses changes in velocity after driving. Contact displacement is measured independently over both correction passes, including resolved contacts. Residual pair counts use penetration above 0.5 units and include bystanders. Parking penalties vanish when there are no bystanders.
+Shuttle distance uses D times the greater of one and completed legs per actor. Jerk uses changes in velocity after driving. Contact displacement is measured independently over all correction passes, including resolved contacts. Residual pair counts use penetration above 0.5 units and include bystanders. Parking penalties vanish when there are no bystanders.
 
 Each order starts a three-second grace period. Reaching the tolerance zone or improving the best recorded distance to the post by at least half the tolerance resets it. While following a moving post, staying within one second of nominal travel beyond the tolerance counts as progress. A moving post update preserves the stall measurement window. After that grace period, every further tick without progress counts even when an actor is circling. The separate stall penalty uses max(0, recovery_s − 2).
 

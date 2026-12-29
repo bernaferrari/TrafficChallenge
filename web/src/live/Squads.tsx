@@ -86,7 +86,7 @@ export function Squads({
           </RadioGroupItem>
         ))}
       </RadioGroup>
-      {current && current.kind !== "car" && current.kind !== "infantry" && (
+      {current && (
         <Button
           className="aria-pressed:border-primary aria-pressed:text-primary mt-2 w-full text-[13px]"
           variant="outline"
@@ -97,7 +97,8 @@ export function Squads({
             reverse(selected, !active)
           }}
         >
-          <ChevronsLeft /> Reverse squad {selected + 1}
+          <ChevronsLeft />{" "}
+          {current.kind === "infantry" ? "Walk backward" : `Reverse squad ${selected + 1}`}
         </Button>
       )}
     </div>

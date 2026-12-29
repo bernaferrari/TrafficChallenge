@@ -89,7 +89,7 @@ impl Demo {
         for (cmd, a) in out.iter_mut().zip(&self.world.agents) {
             // The demo has at most four squad buttons. An override changes
             // only the gear. The planner still supplies the desired velocity.
-            if reverse_groups & (1 << a.group) != 0 && a.kind.tracked() {
+            if reverse_groups & (1 << a.group) != 0 {
                 cmd.reverse = true;
             }
             cmd.velocity = cmd.velocity.clamp_length_max(g.speed(a.kind));

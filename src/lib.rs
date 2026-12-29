@@ -145,7 +145,7 @@ impl Agent {
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Command {
-    /// Back a tracked vehicle toward the desired world velocity.
+    /// Move backward toward the desired world velocity while facing away from it.
     pub reverse: bool,
     /// Desired velocity in world units per second. Zero requests a stop.
     pub velocity: Vec2,
