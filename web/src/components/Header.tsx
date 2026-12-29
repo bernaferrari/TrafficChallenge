@@ -4,14 +4,14 @@ import { useState, useEffect, useRef } from "react"
 import { Button, ButtonLink } from "./ui/button"
 import { cn } from "@/lib/utils"
 
-const sections = ["Overview", "Playground", "Leaderboard", "Replays", "Quickstart"]
+const sections = ["Overview", "Playground", "Replays", "Leaderboard", "Quickstart"]
 const repository = "https://github.com/bernaferrari/TrafficChallenge"
 
 export function Brand() {
   return (
     <a
       href="#overview"
-      className="inline-flex min-h-11 items-center gap-2.5 text-[19px] leading-none font-bold tracking-[-.05em] whitespace-nowrap max-[365px]:gap-2 max-[365px]:text-base"
+      className="inline-flex min-h-11 items-center gap-2.5 text-[19px] leading-none font-bold tracking-[-.05em] whitespace-nowrap max-[365px]:gap-2 max-[365px]:text-[17px]"
     >
       <img src="./mark.svg" className="w-9 max-[365px]:w-7" width="36" height="27" alt="" />
       Traffic Challenge
@@ -23,7 +23,10 @@ function SourceLink({ className }: { className?: string }) {
   return (
     <ButtonLink
       variant="outline"
-      className={cn("h-11 max-sm:size-11 max-sm:px-0", className)}
+      className={cn(
+        "h-11 max-sm:size-11 max-sm:border-transparent max-sm:bg-transparent max-sm:px-0",
+        className,
+      )}
       href={repository}
       aria-label="Source on GitHub"
     >
@@ -91,7 +94,7 @@ export function Header({ version }: { version: string }) {
   }, [])
   return (
     <header className="sticky top-0 z-10 border-b bg-[#0b0d10]" ref={header}>
-      <div className="wrap-site flex h-[68px] items-center justify-between gap-2 md:h-[76px] lg:gap-4">
+      <div className="wrap-site flex h-14 items-center justify-between gap-2 md:h-[68px] lg:gap-4">
         <div className="flex items-center gap-3" onClick={() => setOpened(false)}>
           <Brand />
           <Badge className="font-mono text-[11px] max-[410px]:hidden">v{version}</Badge>
@@ -117,7 +120,7 @@ export function Header({ version }: { version: string }) {
           className={cn(
             "text-sm font-medium lg:flex lg:h-full lg:gap-5 xl:gap-9",
             opened
-              ? "max-lg:bg-background max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:grid max-lg:max-h-[calc(100dvh-78px)] max-lg:overflow-auto max-lg:overscroll-contain max-lg:border-y max-lg:px-5 max-lg:py-3 max-lg:shadow-xl"
+              ? "max-lg:bg-background max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:grid max-lg:max-h-[calc(100dvh-68px)] max-lg:overflow-auto max-lg:overscroll-contain max-lg:border-y max-lg:px-4 max-lg:py-3 max-lg:shadow-xl"
               : "max-lg:hidden",
           )}
         >

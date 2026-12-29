@@ -37,7 +37,11 @@ type Choice = { value: number; onChange: (value: number) => void }
 export function CourseSelect({ value, onChange }: Choice) {
   return (
     <div className="grid min-w-0 gap-1.5">
-      <span className="label" id="course-label">
+      <span
+        data-slot="field-label"
+        className="text-muted-foreground text-xs font-medium"
+        id="course-label"
+      >
         Course
       </span>
       <Select
@@ -73,7 +77,11 @@ export function PlannerSelect({ value, onChange, label = "Planner" }: Choice & {
   const { title, icon: Icon, color } = policies[value]
   return (
     <div className="grid min-w-0 gap-1.5">
-      <span className="label" id={label}>
+      <span
+        data-slot="field-label"
+        className="text-muted-foreground text-xs font-medium"
+        id={label}
+      >
         {label}
       </span>
       <Select
@@ -122,9 +130,9 @@ export function SpeedSelect({ value, onChange, disabled }: Choice & { disabled: 
     >
       <SelectTrigger
         aria-label="Simulation speed"
-        className="w-21 shrink-0 gap-1 px-2.5 font-mono text-sm max-sm:ml-auto"
+        className="w-[68px] shrink-0 gap-1 border-transparent bg-transparent px-1.5 text-sm shadow-none"
       >
-        <SelectValue>{value}×</SelectValue>
+        <SelectValue className="text-center">{value}×</SelectValue>
       </SelectTrigger>
       <SelectContent className="w-32">
         <SelectGroup>

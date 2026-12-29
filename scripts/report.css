@@ -59,8 +59,23 @@ details[open] summary{border-bottom:1px solid var(--rule)}
 code{font-size:12px;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,Consolas,monospace}
 footer{margin:36px 0 56px;padding-top:20px;border-top:1px solid var(--rule);color:var(--muted);font-size:13px}
 @media(max-width:970px){.split{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){th,td{padding:10px}td:first-child,th:first-child{position:static}
- .inset,.panel{padding:14px}nav .wrap{gap:17px}summary .muted{display:block;margin:2px 0 0 16px}}
-@media(max-width:600px){.brand{flex-wrap:wrap}.badge{margin-left:0}}
+@media(max-width:600px){
+ main,.wrap{width:calc(100% - 32px)}
+ header{border-top:0}
+ header .wrap{padding:18px 0}
+ .brand{flex-wrap:wrap;gap:8px;font-size:14px}
+ .brand svg{width:24px;height:24px}
+ .badge{font-size:10px;padding:2px 6px;overflow-wrap:anywhere}
+ h1{font-size:clamp(23px,6.6vw,30px);margin-top:18px;text-wrap:balance}
+ header p{font-size:13px;margin-top:6px}
+ nav .wrap{gap:18px;font-size:13px}
+ section{margin-top:22px;scroll-margin-top:64px}
+ h2{font-size:22px}
+ th,td{padding:10px 8px;font-size:13px}
+ th{font-size:10px}
+ td:first-child,th:first-child{min-width:110px;max-width:max(110px,32vw);white-space:normal;overflow-wrap:anywhere;box-shadow:1px 0 var(--rule)}
+ .inset,.panel{padding:14px}
+ summary .muted{display:block;margin:2px 0 0 16px}
+}
 @media print{:root{color-scheme:light;--muted:#394457;--rule:#ccd2d6}body,.scroll,.panel,details,th,td,td:first-child,.chip,.heat,.heat.best,.warning{color:#14171c;background:white}.chart text{fill:#14171c}header{background:white;color:#142c2d}header p,.badge{color:#395250}
  nav{display:none}.scroll{overflow:visible}th,td{padding:4px;font-size:10px}.panel{page-break-inside:avoid}}

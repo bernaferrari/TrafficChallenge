@@ -20,11 +20,11 @@ export function ModeButton({
       onClick={edited ? undefined : toggle}
     >
       {paired ? (
-        <MousePointer2 className="max-[400px]:hidden" />
+        <MousePointer2 className="max-[400px]:hidden max-[350px]:block" />
       ) : (
-        <Columns2 className="max-[400px]:hidden" />
+        <Columns2 className="max-[400px]:hidden max-[350px]:block" />
       )}
-      {paired ? "Solo" : "Compare"}
+      <span className="max-[350px]:sr-only">{paired ? "Solo" : "Compare"}</span>
     </Button>
   )
   if (!edited)

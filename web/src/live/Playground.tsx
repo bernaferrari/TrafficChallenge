@@ -41,23 +41,23 @@ export function Playground() {
     <section
       id="playground"
       aria-labelledby="demo-title"
-      className={cn(
-        "pt-8 pb-12 lg:pb-16",
-        expanded &&
-          "bg-background fixed inset-0 z-40 overflow-auto overscroll-contain p-3 lg:p-4 lg:pb-4",
-      )}
+      className={
+        expanded
+          ? "bg-background fixed inset-0 z-40 overflow-auto overscroll-contain px-4 py-2 lg:p-4"
+          : "site-section"
+      }
     >
       <div
         className={cn(
-          "mb-4 grid gap-3",
+          "mb-3 grid gap-3 sm:mb-4",
           !paired && "lg:grid-cols-[1fr_370px] lg:items-end",
           paired && "xl:grid-cols-[1fr_535px] xl:items-end",
           expanded && "lg:mb-2",
         )}
       >
-        <div className="grid grid-cols-[1fr_auto] items-center">
-          <div className="flex items-center gap-3">
-            <h2 id="demo-title" className="section-title max-[355px]:text-[22px]">
+        <div className="grid grid-cols-[1fr_auto] items-center gap-x-2">
+          <div className="flex items-center gap-2.5">
+            <h2 id="demo-title" className="section-title max-[355px]:text-[21px]">
               Playground
             </h2>
             <Badge variant="success" className="mr-auto hidden font-mono text-[11px] sm:flex">
@@ -96,11 +96,10 @@ export function Playground() {
           {!expanded && (
             <p
               className={cn(
-                "text-muted-foreground col-span-full mt-1 text-sm",
+                "text-muted-foreground col-span-full mt-1 text-sm leading-relaxed",
                 paired ? "xl:col-span-1" : "lg:col-span-1",
               )}
             >
-              <span className="text-emerald-300 sm:hidden">Unranked · </span>
               {courses[course].hint}
             </p>
           )}
@@ -109,7 +108,7 @@ export function Playground() {
           className={cn(
             "grid grid-cols-[1.13fr_1fr] gap-2 sm:gap-3",
             paired && "grid-cols-2 sm:grid-cols-3 max-sm:[&>div:first-child]:col-span-2",
-            expanded && "[&_.label]:sr-only",
+            expanded && "[&_[data-slot=field-label]]:sr-only",
           )}
         >
           <CourseSelect value={course} onChange={selectCourse} />

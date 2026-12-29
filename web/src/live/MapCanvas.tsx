@@ -61,7 +61,7 @@ export function MapCanvas({
         expanded &&
           (paired
             ? "h-[clamp(150px,calc(50dvh-218px),400px)] max-h-none md:h-[max(220px,calc(100dvh-365px))] md:max-h-none"
-            : "h-[48dvh] max-h-none lg:h-[max(200px,calc(100dvh-252px))] lg:max-h-none"),
+            : "h-[clamp(180px,calc(100dvh-435px),56dvh)] max-h-none lg:h-[max(200px,calc(100dvh-252px))] lg:max-h-none"),
         !paired && "cursor-crosshair touch-none select-none",
         zoom > 1 && "cursor-grab touch-none active:cursor-grabbing",
       )}

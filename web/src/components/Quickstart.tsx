@@ -1,5 +1,5 @@
 import { ArrowDownToLine, Check, ChevronDown, Copy, Download, Terminal } from "lucide-react"
-import { useEffect, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 import type { Release, Workload } from "@/model"
 import { Button, ButtonLink } from "./ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible"
@@ -93,36 +93,41 @@ function CopyButton({ text, target, label }: { text: string; target: string; lab
 }
 
 export function Quickstart({ release }: { release: Release }) {
+  const reportsPanel = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    function showReports() {
+      const panel = reportsPanel.current
+      if (panel && location.hash === "#" + panel.id) panel.open = true
+    }
+    showReports()
+    window.addEventListener("hashchange", showReports)
+    return () => window.removeEventListener("hashchange", showReports)
+  }, [])
+
   return (
     <section
       id="quickstart"
       aria-labelledby="quickstart-title"
-      className="grid grid-cols-1 items-start gap-6 py-12 lg:grid-cols-[.73fr_1.27fr] lg:gap-16 lg:py-16"
+      className="site-section grid grid-cols-1 items-start gap-6 lg:grid-cols-[.8fr_1.2fr] lg:gap-x-16 lg:gap-y-8"
     >
       <div className="min-w-0">
         <h2 id="quickstart-title" className="section-title">
           Quickstart
         </h2>
-        <p className="text-muted-foreground mt-3 max-w-lg leading-relaxed">
-          Extract the ZIP and open a terminal in the <code>TrafficChallenge</code> folder. Use
-          stable Rust via rustup, Python 3.10 or later, and Git. The first build downloads
-          dependencies.
+        <p className="section-note">
+          Run the benchmark locally with stable Rust, Python 3.10 or later, and Git.
         </p>
-        <ButtonLink
-          className="mt-5 font-semibold"
-          variant="outline"
-          download
-          href={release.archive}
-        >
-          <Download />
-          Download v{release.version}
-        </ButtonLink>
-        <Collapsible className="text-muted-foreground mt-1 text-xs">
-          <CollapsibleTrigger className="group flex min-h-11 items-center gap-2 text-sm hover:text-white">
-            SHA-256 checksum
-            <ChevronDown className="size-4 transition-transform group-data-panel-open:rotate-180" />
-          </CollapsibleTrigger>
-          <CollapsibleContent className="bg-muted rounded-lg border px-4 pt-3 pb-1">
+        <Collapsible className="mt-4 text-sm">
+          <div className="flex flex-wrap items-center gap-x-4">
+            <ButtonLink className="font-semibold" download href={release.archive}>
+              <Download /> Download v{release.version}
+            </ButtonLink>
+            <CollapsibleTrigger className="text-muted-foreground group flex min-h-11 items-center gap-1.5 text-[13px] hover:text-white">
+              Checksum
+              <ChevronDown className="size-4 transition-transform group-data-panel-open:rotate-180" />
+            </CollapsibleTrigger>
+          </div>
+          <CollapsibleContent className="bg-muted mt-3 rounded-lg border px-4 pt-3 pb-1 text-xs">
             Compare the ZIP’s SHA-256 hash with this value.
             <code id="archive-digest" className="text-foreground mt-2 block break-all select-all">
               {release.digest}
@@ -132,15 +137,23 @@ export function Quickstart({ release }: { release: Release }) {
             </div>
           </CollapsibleContent>
         </Collapsible>
+        <p className="section-note mt-4">
+          Extract the ZIP and open a terminal in{" "}
+          <code className="text-foreground text-[13px]">TrafficChallenge</code>. Choose a task and
+          run its commands. The first build downloads dependencies.
+        </p>
       </div>
       <Tabs defaultValue={commands[0].id} className="min-w-0 gap-0">
         <TabsList
-          variant="line"
           aria-label="Quickstart commands"
-          className="w-full justify-between gap-0 sm:justify-start sm:gap-4"
+          className="grid w-full grid-cols-[1fr_.7fr_1.1fr]"
         >
           {commands.map((item) => (
-            <TabsTrigger key={item.id} className="px-2 text-[13px] sm:text-sm" value={item.id}>
+            <TabsTrigger
+              key={item.id}
+              className="px-1 text-[13px] max-[350px]:text-xs sm:text-sm"
+              value={item.id}
+            >
               {item.name}
             </TabsTrigger>
           ))}
@@ -149,7 +162,7 @@ export function Quickstart({ release }: { release: Release }) {
           <TabsContent className="mt-4" key={item.id} value={item.id}>
             <div className="overflow-hidden rounded-xl border bg-[#12151a]">
               <div className="flex flex-wrap items-center justify-between gap-x-1 border-b py-1 pr-1 pl-4">
-                <div className="label flex items-center gap-2 max-sm:text-[11px]">
+                <div className="flex items-center gap-2 text-sm font-medium">
                   <Terminal className="size-4" />
                   {item.title}
                 </div>
@@ -159,8 +172,22 @@ export function Quickstart({ release }: { release: Release }) {
                   label={"Copy " + item.title.toLowerCase() + " commands"}
                 />
               </div>
-              <pre className="p-4 font-mono text-[13px] leading-relaxed wrap-anywhere whitespace-pre-wrap text-[#e5e7eb] sm:min-h-32 sm:p-5">
-                <code id={item.id + "-code"}>{item.body}</code>
+              <pre className="overflow-auto p-4 font-mono text-xs leading-6 text-[#e5e7eb] sm:min-h-28 sm:p-5 sm:text-[13px]">
+                <code id={item.id + "-code"}>
+                  {item.body.split("\n").map((line, i) => (
+                    <span
+                      className="before:text-primary block pl-4 -indent-4 break-words whitespace-pre-wrap before:content-['$_']"
+                      key={i}
+                    >
+                      {line.split(" ").map((word, j) => (
+                        <Fragment key={j}>
+                          {j > 0 && " "}
+                          <span className="whitespace-nowrap">{word}</span>
+                        </Fragment>
+                      ))}
+                    </span>
+                  ))}
+                </code>
               </pre>
             </div>
             <p className="text-muted-foreground [&_code]:text-foreground mt-4 text-sm leading-relaxed wrap-anywhere [&_code]:text-[13px]">
@@ -185,8 +212,12 @@ export function Quickstart({ release }: { release: Release }) {
           </a>
         </div>
       </Tabs>
-      <details id="planner-reports" className="group border-t pt-2 lg:col-span-2">
-        <summary className="text-muted-foreground flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm hover:text-white">
+      <details
+        ref={reportsPanel}
+        id="planner-reports"
+        className="group border-t pt-2 lg:col-span-2"
+      >
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-medium">
           Archived planner reports <ChevronDown className="size-4 group-open:rotate-180" />
         </summary>
         <p className="text-muted-foreground mb-3 text-[13px]">

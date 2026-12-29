@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { useState } from "react"
 import { Tooltip } from "@/components/ui/tooltip"
+import { MapZoom } from "./MapToolbar"
 import { SpeedSelect } from "./Selectors"
 import { cn } from "@/lib/utils"
 
@@ -23,8 +24,14 @@ export type Stats = {
 export type Preferences = { speed: number; playing: boolean | null }
 
 function clock(ticks: number, hz: number) {
-  const whole = Math.floor(ticks / hz)
-  return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0")
+  const tenths = Math.floor((10 * ticks) / hz)
+  return (
+    Math.floor(tenths / 600) +
+    ":" +
+    String(Math.floor(tenths / 10) % 60).padStart(2, "0") +
+    "." +
+    (tenths % 10)
+  )
 }
 
 export function Playback({
@@ -36,6 +43,8 @@ export function Playback({
   restart,
   speed,
   changeSpeed,
+  zoom,
+  magnify,
   seek,
 }: {
   stats: Stats | null
@@ -45,6 +54,8 @@ export function Playback({
   toggle: () => void
   restart: () => void
   speed: number
+  zoom: number
+  magnify: (level: number) => void
   seek: (tick: number) => void
   changeSpeed: (rate: number) => void
 }) {
@@ -55,8 +66,8 @@ export function Playback({
   const finished = stats && tick === end
   const action = finished ? "Run again" : playing ? "Pause" : "Play"
   return (
-    <div className="bottom-0 z-[1] bg-[#12161c] max-md:sticky">
-      <div className="flex items-center gap-3 border-t px-3 font-mono text-xs sm:px-4">
+    <div className="bg-[#101318] pb-3">
+      <div className="flex items-center gap-3 border-t px-4 font-mono text-xs">
         <span>{time(tick)}</span>
         <div
           className="relative min-w-0 flex-1"
@@ -91,13 +102,14 @@ export function Playback({
         </div>
         <span className="text-muted-foreground">{time(end)}</span>
       </div>
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 px-2.5 pb-2.5 sm:gap-2 sm:px-4">
+      <div className="flex flex-wrap items-center gap-y-3 px-4 sm:gap-x-1">
         <Tooltip content={action + " · Space on map"}>
           <Button
             disabled={!stats || stats.target !== undefined}
             onClick={toggle}
             aria-label={action}
-            className="h-11 min-w-24 gap-2 px-3"
+            size="icon-lg"
+            className="rounded-full bg-[#ff804b] [&_svg]:size-[18px]"
           >
             {playing && !finished ? (
               <Pause fill="currentColor" />
@@ -106,7 +118,6 @@ export function Playback({
             ) : (
               <Play className="translate-x-px" fill="currentColor" />
             )}
-            <span>{action}</span>
           </Button>
         </Tooltip>
         {!finished && (
@@ -116,32 +127,40 @@ export function Playback({
             </Button>
           </Tooltip>
         )}
-        <span
-          className="text-muted-foreground min-w-[7ch] text-center font-mono text-[11px] max-[365px]:hidden"
-          title="Frames drawn per second"
-        >
-          {playing && !finished && stats?.fps ? stats.fps + " fps" : ""}
-        </span>
         <SpeedSelect value={speed} disabled={!stats} onChange={changeSpeed} />
-        {!paired && (
-          <div className="flex items-center gap-4 font-mono text-xs max-sm:w-full max-sm:justify-between max-sm:border-t max-sm:px-1 max-sm:pt-2 sm:ml-auto lg:gap-3 xl:text-sm">
-            <span className="inline-flex items-center gap-1.5 text-emerald-300">
-              <CircleCheck className="size-4" />
-              {stats ? stats.settled + "/" + total : "—"}
-              <span className="font-sans">settled</span>
-            </span>
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5",
-                stats?.stuck ? "text-[#ff818a]" : "text-muted-foreground",
-              )}
-            >
-              <TriangleAlert className="size-4" />
-              {stats?.stuck ?? "—"}
-              <span className="font-sans">stuck</span>
-            </span>
-          </div>
-        )}
+        <MapZoom zoom={zoom} magnify={magnify} disabled={!stats} />
+        <div
+          className={cn(
+            "flex items-center gap-4 text-xs tabular-nums sm:ml-auto sm:pl-3",
+            paired ? "max-sm:hidden" : "max-sm:w-full max-sm:justify-between",
+          )}
+        >
+          <span
+            title="Frames drawn per second"
+            className="text-muted-foreground w-[7ch] text-right font-mono text-[11px] max-sm:order-1"
+          >
+            {playing && !finished && stats?.fps ? stats.fps + " fps" : ""}
+          </span>
+          {!paired && (
+            <>
+              <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                <CircleCheck className="size-4" />
+                {stats ? stats.settled + "/" + total : "—"}
+                <span className="font-sans">settled</span>
+              </span>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5",
+                  stats?.stuck ? "text-[#ff818a]" : "text-muted-foreground",
+                )}
+              >
+                <TriangleAlert className="size-4" />
+                {stats?.stuck ?? "—"}
+                <span className="font-sans">stuck</span>
+              </span>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )

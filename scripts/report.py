@@ -64,15 +64,21 @@ def status(s):
 
 
 def standings(entries, failed):
+    show_interval = any(e["summary"]["score_ci95"] is not None for e in entries)
+    labels = ["Solver", "Score"]
+    if show_interval:
+        labels.append("95% interval")
+    labels.extend(["Settled", "Weakest group", "Tick p95 · ms", "MiB", "Budget"])
     rows = []
     for e in entries:
         s = e["summary"]
-        rows.append([escape(e["name"]), f'<span class="score">{s["score"]:.2f}</span>',
-                     bounds(s["score_ci95"]), f'{s["settled"]:,} / {s["ordered"]:,}',
-                     display(s["mean_worst_formation"], ".1%"), f'{s["worst_p95_ms"]:.3f}',
-                     memory(s["peak_memory_bytes"]), status(s)])
-    html = table(["Solver", "Score", "95% interval", "Settled", "Weakest group",
-                  "Tick p95 · ms", "MiB", "Budget"], rows) if entries else ""
+        row = [escape(e["name"]), f'<span class="score">{s["score"]:.2f}</span>']
+        if show_interval:
+            row.append(bounds(s["score_ci95"]))
+        row.extend([f'{s["settled"]:,} / {s["ordered"]:,}', display(s["mean_worst_formation"], ".1%"),
+                    f'{s["worst_p95_ms"]:.3f}', memory(s["peak_memory_bytes"]), status(s)])
+        rows.append(row)
+    html = table(labels, rows) if entries else ""
     html += ('<p class="note">Each course counts equally. Weakest group averages the lowest '
              'formation arrival rate per case. Tick time shows the slowest case after taking '
              'the median across repeats. Memory is peak guest linear memory.</p>')
@@ -255,7 +261,7 @@ def write_html(report, path, *, suite=None):
     for key, title in [("judge_sha256", "Judge"), ("pack_sha256", "Pack")]:
         if key in report:
             footer += f'<br>{title} SHA-256 <code>{escape(report[key])}</code>'
-    tag = escape(pack["benchmark"] + " / " + label)
+    tag = escape(pack["benchmark"] if suite else pack["benchmark"] + " / " + label)
     title = "Planner report"
     if suite:
         label = {"reference": "Standard", "orders": "Tactics", "scale": "Load"}.get(suite, suite.title())

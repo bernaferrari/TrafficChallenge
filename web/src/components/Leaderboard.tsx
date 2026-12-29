@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { ChevronDown, FileChartColumn, FolderOpen, X } from "lucide-react"
+import { ChevronDown, FolderOpen, X, BookOpen, ArrowDownToLine } from "lucide-react"
 import { trialResults, type Round } from "@/leaderboard/trials"
 import { Button } from "./ui/button"
 
@@ -169,15 +169,15 @@ export function Leaderboard({ published }: { published: Round | null }) {
     </div>
   )
   return (
-    <section id="leaderboard" aria-labelledby="ranking-title" className="py-12 lg:py-16">
+    <section id="leaderboard" aria-labelledby="ranking-title" className="site-section">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="ranking-title" className="section-title">
           LLM leaderboard
         </h2>
         {round && picker}
       </div>
-      <p className="text-muted-foreground mt-2 mb-5 max-w-3xl text-[15px] leading-relaxed">
-        Each model writes a traffic planner. Its score is the median of all attempts, out of 100.
+      <p className="section-note mb-5">
+        Each model writes a planner. We compare the median score across attempts, out of 100.
       </p>
       {round ? (
         <>
@@ -187,17 +187,12 @@ export function Leaderboard({ published }: { published: Round | null }) {
           <Scores round={round} />
         </>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-5 rounded-xl border bg-[#12151a] p-5 sm:p-6">
-          <div className="flex items-center gap-4">
-            <span className="bg-primary/10 text-primary hidden size-11 shrink-0 place-items-center rounded-xl sm:grid">
-              <FileChartColumn className="size-5" />
-            </span>
-            <div>
-              <p className="font-medium">No model scores published yet</p>
-              <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-                Open a model trial report to see your results here. Files stay in this tab.
-              </p>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-xl border bg-[#12151a] p-4 sm:p-5">
+          <div>
+            <p className="text-[15px] font-medium">No model scores published yet</p>
+            <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
+              View your own results here. The file stays in this tab.
+            </p>
           </div>
           {picker}
         </div>
@@ -207,12 +202,30 @@ export function Leaderboard({ published }: { published: Round | null }) {
           {error}
         </p>
       )}
-      <a
-        href="./PROTOCOL.md#coding-agent-track"
-        className="text-muted-foreground inline-flex min-h-11 items-center text-[13px] underline decoration-white/25 underline-offset-4 hover:text-white"
-      >
-        How to run a model trial
-      </a>
+      <details className="group mt-2 text-sm">
+        <summary className="text-muted-foreground inline-flex min-h-11 cursor-pointer list-none items-center gap-2 hover:text-white">
+          <BookOpen className="size-4" /> How to run a model trial
+          <ChevronDown className="size-4 group-open:rotate-180" />
+        </summary>
+        <ol className="text-muted-foreground grid max-w-2xl list-decimal gap-2 pl-5 leading-relaxed marker:text-white">
+          <li>Give each model the same starter, time budget and number of attempts.</li>
+          <li>
+            Judge all submissions together. Record each model version and every attempt, including
+            failures, in the trial ledger.
+          </li>
+          <li>
+            Run <code className="text-foreground">scripts/trials.py</code> with the judge report and
+            ledger, then open the resulting JSON here.
+          </li>
+        </ol>
+        <a
+          download
+          href="./PROTOCOL.md"
+          className="mt-1 inline-flex min-h-11 items-center gap-2 hover:underline"
+        >
+          <ArrowDownToLine className="size-4" /> Download trial protocol
+        </a>
+      </details>
     </section>
   )
 }

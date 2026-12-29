@@ -124,18 +124,21 @@ export function Gallery({
   const sets = [...new Set(replays.map(collection))]
   const highlights = category === "highlights"
   const items = replays.filter((r) => collection(r) === category)
-  const label = (id: string) => (id === "highlights" ? "Highlights" : "Armor · " + courseName(id))
+  const label = (id: string) => (id === "highlights" ? "Highlights" : courseName(id))
   return (
-    <section className="py-12 lg:py-16" aria-labelledby="gallery-title" id="replays">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <section className="site-section" aria-labelledby="gallery-title" id="replays">
+      <div className="flex items-center justify-between gap-3">
         <h2 id="gallery-title" className="section-title">
           Replay lab
         </h2>
         {sets.length > 1 && (
-          <div className="flex w-full items-center gap-3 sm:w-72">
-            <span className="label">Series</span>
+          <div className="flex w-[48%] items-center gap-3 sm:w-64">
+            <span className="text-muted-foreground hidden text-sm sm:block">Series</span>
             <Select value={category} onValueChange={(v) => v && filter(v)}>
-              <SelectTrigger aria-label="Replay series">
+              <SelectTrigger
+                aria-label="Replay series"
+                className="max-sm:gap-1 max-sm:px-2 max-sm:text-[13px]"
+              >
                 <SelectValue>{label(category)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -149,36 +152,40 @@ export function Gallery({
           </div>
         )}
       </div>
-      <p className="text-muted-foreground mt-2.5 max-w-2xl text-[15px] leading-6">
+      <p className="section-note">
         {highlights
-          ? "Watch a squad escape artillery fire or open either parking run to compare planners."
-          : "These recordings predate the new vehicle spacing. Try the Playground for live runs."}
+          ? "Watch a run, trace a unit’s route, or compare planners on the same map."
+          : "Compare four planners on the same course. These recordings use the original vehicle spacing."}
       </p>
       <div
         className={
-          "mt-7 grid gap-5 sm:grid-cols-2 " + (highlights ? "lg:grid-cols-3" : "xl:grid-cols-4")
+          "mt-4 grid max-sm:divide-y sm:mt-6 sm:grid-cols-2 sm:gap-4 " +
+          (highlights ? "lg:grid-cols-3" : "xl:grid-cols-4")
         }
       >
         {items.map((replay) => (
           <button
             key={replay.name}
             onClick={() => select(replay.name)}
-            className="group overflow-hidden rounded-xl border bg-[#14171c] text-left transition-colors hover:border-white/40"
+            className="group relative grid min-w-0 items-center text-left transition-colors max-sm:grid-cols-[30%_1fr_auto] max-sm:gap-3 max-sm:py-3 sm:overflow-hidden sm:rounded-xl sm:border sm:bg-[#14171c] sm:hover:border-white/35"
           >
-            <div className="relative aspect-[2/1] overflow-hidden border-b bg-[#1c222a] bg-[radial-gradient(#343d49_0.8px,transparent_1px)] bg-size-[15px_15px]">
+            <div className="relative aspect-[1.55] overflow-hidden bg-[#1c252e] bg-[radial-gradient(#394652_0.8px,transparent_1px)] bg-size-[14px_14px] max-sm:rounded-lg sm:aspect-[2/1] sm:border-b">
               <Preview replay={replay} />
-              <div className="group-hover:border-primary group-hover:bg-primary group-focus-visible:bg-primary absolute right-4 bottom-4 grid size-11 place-items-center rounded-full border border-white/20 bg-black/65 text-white transition-colors group-hover:text-black group-focus-visible:text-black">
-                <Play fill="currentColor" className="ml-0.5 size-4" />
-              </div>
             </div>
-            <div className="flex items-center justify-between gap-2 px-4 py-4 sm:px-5">
-              <span className="font-semibold tracking-tight">{title(replay)}</span>
-              <span className="text-muted-foreground font-mono text-xs max-[390px]:text-[10px]">
+            <div className="grid min-w-0 gap-1 sm:gap-1.5 sm:px-4 sm:py-4 sm:pr-16">
+              <span className="text-sm leading-5 font-semibold tracking-tight sm:text-base">
+                {title(replay)}
+              </span>
+              <span className="text-muted-foreground text-xs tabular-nums sm:text-[13px]">
                 {highlights
-                  ? replay.count + " units · " + replay.seconds + "s"
-                  : replay.settled + "/" + replay.count + " settled"}
+                  ? replay.count + " units"
+                  : replay.settled + " of " + replay.count + " settled"}{" "}
+                · {replay.seconds}s
               </span>
             </div>
+            <span className="group-hover:bg-primary group-focus-visible:bg-primary grid size-9 place-items-center rounded-full bg-white/[.07] text-white transition-colors group-hover:text-black group-focus-visible:text-black sm:absolute sm:right-4 sm:bottom-5">
+              <Play fill="currentColor" className="ml-0.5 size-3.5" />
+            </span>
           </button>
         ))}
       </div>

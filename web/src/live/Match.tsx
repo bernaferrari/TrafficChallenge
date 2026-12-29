@@ -122,7 +122,7 @@ export function Match({
   return (
     <div
       className={cn(
-        "grid overflow-clip rounded-2xl border bg-[#12161c]",
+        "grid overflow-clip border-y bg-[#101318] max-sm:-mx-4 sm:rounded-2xl sm:border",
         !paired && "lg:grid-cols-[1fr_282px]",
       )}
     >
@@ -132,7 +132,6 @@ export function Match({
           paired={paired}
           squad={groups.find((g) => g.id === group)}
           zoom={zoom}
-          magnify={magnify}
           undo={undo}
           notice={notice}
         />
@@ -195,6 +194,8 @@ export function Match({
           )}
         </div>
         <Playback
+          zoom={zoom}
+          magnify={magnify}
           stats={stats ?? null}
           paired={paired}
           total={total}
@@ -231,10 +232,10 @@ export function Match({
       </div>
       {paired ? (
         <p id="order-help" className="text-muted-foreground border-t px-4 py-3 text-sm">
-          Both planners follow the original orders on the same clock. Choose Solo to command squads.
+          Both planners follow the same orders. Switch to Solo to command a squad.
         </p>
       ) : (
-        <div className="flex flex-col gap-3 border-t bg-[#15191f] p-3 sm:p-4 lg:border-t-0 lg:border-l">
+        <div className="flex flex-col gap-3 border-t bg-[#13171c] p-4 lg:border-t-0 lg:border-l">
           <Squads
             groups={groups}
             selected={group}
@@ -249,7 +250,7 @@ export function Match({
             choose={select}
           />
           <div id="order-help" className="space-y-2 text-[13px] leading-relaxed text-[#bbc3ce]">
-            <p>Drag from a unit to preview its squad’s formation. Release to send it.</p>
+            <p>Drag a unit to preview its squad’s formation. Release to send the order.</p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               <span className="inline-flex items-center gap-1">
                 <CircleDot className="size-3.5" style={{ color: colors[group] }} /> Target
