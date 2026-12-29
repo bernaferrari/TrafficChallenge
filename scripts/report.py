@@ -20,7 +20,7 @@ def page(title, tag, subtitle, sections, footer, suite=None):
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'">
 <title>{title} · Traffic Challenge</title><style>{css}</style></head>
 <body><header><div class="wrap"><div class="brand">{ICON}Traffic Challenge
 <span class="badge">{tag}</span></div><h1>{title}</h1><p>{subtitle}</p></div></header>

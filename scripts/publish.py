@@ -13,6 +13,7 @@ import tempfile
 import zipfile
 
 import bench
+import site_metadata
 from report import write_html
 from release_validation import validate_recording
 
@@ -74,7 +75,8 @@ def source_files():
         "CONTROL.md", "BATTLEFIELD.md", "PERFORMANCE.md", "TRACES.md", "LOGISTICS.md",
         ".gitignore", "web/package.json", "web/package-lock.json", "web/tsconfig.json",
         "web/components.json", "web/.prettierrc", "web/build.mjs", "web/NOTICE.txt",
-        "web/public/mark.svg", "web/public/intersection.webp",
+        "web/public/mark.svg", "web/public/intersection.webp", "web/brand.mjs",
+        "web/vercel-build.sh", "web/reference.zip", "vercel.json",
     }
     for pattern in ("LICENSE", "LICENSE.md", "src/**/*.rs", "src/player.html", "src/replay/*.css",
                     "src/replay/*.js", "tests/**/*.rs", "scripts/*.py", "scripts/*.css",
@@ -269,6 +271,7 @@ def website(site, summaries, samples, blob):
     shutil.copytree(web / "dist/site", site, dirs_exist_ok=True)
     copy_guides(site)
     (site / "index.html").write_text(page.stdout, encoding="utf-8")
+    site_metadata.write(site, samples, sample_planner)
 
 
 def publish_suite(site, name, data, summaries):

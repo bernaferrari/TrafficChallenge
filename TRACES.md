@@ -2,13 +2,13 @@
 
 Use this track to turn a movement problem into a repeatable input for competing planners. The recorder runs in the source game's headless movement lab, with its retail definitions, map, collision grid and group command executor. Only the recorder requires that installation. Keep captured inputs and derived replays local unless you have permission to distribute the map data.
 
-From the game repository, run the following commands with new output names.
+With the [game repository](https://github.com/bernaferrari/CnC_Generals_Rust) and TrafficChallenge checked out side by side, start at the game repository root. Use new output names.
 
 ```sh
-mkdir -p TrafficChallenge/runs
+mkdir -p ../TrafficChallenge/runs
 cd GeneralsRust
-cargo run -p generals_main --bin traffic_lab -- --capture army ../TrafficChallenge/runs/army.json
-cd ../TrafficChallenge
+cargo run -p generals_main --bin traffic_lab -- --capture army ../../TrafficChallenge/runs/army.json
+cd ../../TrafficChallenge
 cargo run --release --locked -- --trace runs/army.json --replay runs/army.replay.html
 python3 scripts/bench.py build runs/starter.wasm
 cargo run --release --locked --features judge -- --trace runs/army.json --wasm runs/starter.wasm --json

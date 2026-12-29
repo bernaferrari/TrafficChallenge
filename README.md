@@ -1,16 +1,18 @@
 # Traffic Challenge
 
+[Play in the browser](https://traffic-challenge.vercel.app/#playground) · [Compare planners](https://traffic-challenge.vercel.app/#leaderboard) · [Explore replays](https://traffic-challenge.vercel.app/#replays)
+
 **Can your planner get everyone through a bottleneck in real time?** Route tanks, cars and pedestrians through a changing road network. A Rust simulator owns motion, collisions and scoring. Your solver sees the same snapshot as every other entrant and chooses one velocity per controlled actor, 30 times a second.
 
 Version **0.5** runs offline after setup. It needs no game, assets, GPU, account or server. Start with six quick courses, compare four reference policies on 30 standard courses, then measure the cost of scaling to 100,000 actors.
 
-[Read the blind pilot](PILOT.md) to see how three coding agents performed when the roads and objectives changed. Version 0.5 adds 28 courses, new movement penalties and Wasm ABI 4. Rebuild solver sources for this release. Keep scores separate from the frozen [0.4 reference](https://github.com/bernaferrari/CnC_Generals_Rust/tree/786e737d4d/TrafficChallenge).
+[Read the blind pilot](PILOT.md) to see how three coding agents performed when the roads and objectives changed. Version 0.5 adds 28 courses, new movement penalties and Wasm ABI 4. Rebuild solver sources for this release. Keep scores separate from the frozen [0.4 reference](https://github.com/bernaferrari/TrafficChallenge/tree/5b95e77).
 
 **Start with the player experience.** Compare [control quality](CONTROL.md), [battlefield orders](BATTLEFIELD.md), [group orders and logistics](LOGISTICS.md), [scaling and endurance](PERFORMANCE.md) or a [recorded game case](TRACES.md). The standard 30-course layout remains the common comparison. Harder tasks have separate standings so that a good highway result cannot hide a broken factory.
 
 ## Play in the browser
 
-Open the release site's `index.html` and choose **Try live demo**. Playground runs the benchmark's Rust movement code, four built-in planners and per-unit arrival and stall checks in WebAssembly at 30 Hz. Canvas 2D shows the latest positions, trails and orders. The site includes the module and runs offline.
+Open [the playground](https://traffic-challenge.vercel.app/#playground) or open the offline site’s `index.html` and choose **Try live demo**. Playground runs the benchmark's Rust movement code, four built-in planners and per-unit arrival and stall checks in WebAssembly at 30 Hz. Canvas 2D shows the latest positions, trails and orders. The site includes the module and runs offline.
 
 Start with **Mixed armor**. Six light tanks (22×14, 68 units/s) catch a column of four heavy tanks (44×28, 30 units/s) while six medium tanks (32×20, 48 units/s) approach from the other side. The upper gap is 20 units wide. Heavy tanks need the 90-unit lower road. Compare Starter and Direct to see how they handle the two crossings. These are synthetic profiles with different acceleration and turn limits. All three use the same tracked movement, reversing and hull collision rules.
 
@@ -23,6 +25,21 @@ Drag the timeline to pause and inspect a turn. Arrow keys on the slider move one
 The published leaderboard and recordings preserve the original 0.5 measurements. The current Starter in the playground and source archive accounts for rotated corners, extra vehicle clearance and opposing lanes. Rebuild each entry and judge them together for a fresh comparison.
 
 Browser runs are unranked. The browser also runs the physics in Wasm, while the official judge runs physics natively. Small numerical differences can change crowd outcomes. Use the judge for competition and the replay lab for exact recorded results.
+
+## Build the website
+
+With Python 3.10+, Node.js 24 and Rust installed, run these commands from the repository root.
+
+```sh
+rustup target add wasm32-unknown-unknown
+npm ci --prefix web
+python3 scripts/build_site.py
+python3 -m http.server 8080 --directory web/dist/release
+```
+
+Open [localhost on port 8080](http://localhost:8080) or open `web/dist/release/index.html` directly. The build uses the public reports and 29 recordings in `web/reference.zip`. It recompiles the interactive engine, verifies the public data and generates the source download. Private runs and captured game maps are never build inputs.
+
+Vercel serves only `web/dist/release`. The site address and share metadata live in `scripts/site_metadata.py`. Edit `web/public/mark.svg` and `web/brand.mjs` to change the icons and social card. The build renders PNG and ICO alternatives from SVG.
 
 ## See a run
 

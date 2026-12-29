@@ -5,7 +5,7 @@ import { Button, ButtonLink } from "./ui/button"
 import { cn } from "@/lib/utils"
 
 const sections = ["Overview", "Playground", "Leaderboard", "Replays", "Quickstart"]
-const repository = "https://github.com/bernaferrari/CnC_Generals_Rust/tree/main/TrafficChallenge"
+const repository = "https://github.com/bernaferrari/TrafficChallenge"
 
 export function Brand() {
   return (

@@ -28,7 +28,7 @@ def source_file(path):
     if root == "web":
         return (path.suffix in (".tsx", ".ts", ".mjs", ".css", ".svg", ".webp") or
                 path.name in ("package.json", "package-lock.json", "tsconfig.json",
-                              "components.json", ".prettierrc", "NOTICE.txt"))
+                              "components.json", ".prettierrc", "NOTICE.txt", "vercel-build.sh", "reference.zip"))
     return False
 
 
@@ -101,7 +101,7 @@ pub(super) fn build(_: &str, _: &mut generated::Layout) -> Option<Scene> {
     for test in ("logistics.rs", "trace.rs"):
         (snapshot / "tests" / test).unlink(missing_ok=True)
     for path in ("scripts/publish.py", "scripts/test_publish.py", "scripts/release_validation.py",
-                 "scripts/test_trials.py"):
+                 "scripts/test_trials.py", "scripts/build_site.py", "scripts/site_metadata.py"):
         (snapshot / path).unlink(missing_ok=True)
     # Never include the organizer's course manifest in the baseline commit.
     bench = (snapshot / "scripts/bench.py").read_text(encoding="utf-8").splitlines(keepends=True)
@@ -161,7 +161,7 @@ def split(paths, *, blind=False):
         if blind:
             make_blind(snapshot)
         else:
-            for extra in ("PILOT.md", "BATTLEFIELD.md", "TRACES.md", "web"):
+            for extra in ("PILOT.md", "BATTLEFIELD.md", "TRACES.md", "web", "vercel.json"):
                 if (ROOT / extra).exists():
                     copy_source(ROOT / extra, snapshot / extra)
         for path in paths:

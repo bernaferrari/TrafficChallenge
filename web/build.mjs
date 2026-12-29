@@ -4,6 +4,7 @@ import { copyFileSync, rmSync, mkdirSync, readFileSync, writeFileSync } from "no
 
 rmSync("dist/site", { recursive: true, force: true })
 mkdirSync("dist/site", { recursive: true })
+execFileSync(process.execPath, ["brand.mjs", "dist/site"], { stdio: "inherit" })
 // Isolate this browser build from any concurrent Wasm contestant builds.
 execFileSync(
   "cargo",

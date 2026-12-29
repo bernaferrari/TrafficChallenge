@@ -10,10 +10,7 @@ process.stdout.write(`<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0d0e10">
-<meta name="description" content="An offline Rust and WebAssembly benchmark for real-time strategy pathfinding. Compare planners, inspect traffic replays and test up to 100,000 units.">
 <title>Traffic Challenge — RTS Pathfinding Benchmark</title>
-<link rel="icon" href="./mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./styles.css">
 <script src="./app.js" defer></script>
 </head>
